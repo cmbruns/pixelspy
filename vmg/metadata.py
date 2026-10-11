@@ -66,6 +66,7 @@ class ImageMetadata(ImageMetadataLike):
         # Reasonable defaults wherever possible
         # General metadata
         self.file_name: Optional[str] = None
+        self.size_vpx = (1, 1)  # logical vantage size (e.g. stereo left eye view)
         self.size_opx = DimensionsOpx(1, 1)  # logical size, exif oriented
         self.size_rpx = (1, 1)  # raw array size
         self.orientation: ExifOrientation = ExifOrientation.ROTATE_0
@@ -126,6 +127,7 @@ class ImageMetadata(ImageMetadataLike):
                 print(att)
         # SIZE
         self.size_opx = DimensionsOpx(int(page.imagewidth), int(page.imagelength))
+        self.size_vpx = int(self.size_opx[0]), int(self.size_opx[1])
         # same, unless we find an exif orientation tag later
         self.size_rpx = int(self.size_opx[0]), int(self.size_opx[1])
         self.channel_count = page.samplesperpixel
@@ -279,11 +281,11 @@ class ImageMetadata(ImageMetadataLike):
             logger.debug(f"EXIF {k} = '{exif[k]}'")
         orientation_code: int = exif.get("Orientation", 1)
         self._update_orientation(orientation_code)
+        self.size_vpx = int(self.size_opx[0]), int(self.size_opx[1])
         if pil_image.format == "JPEG" and pil_image.filename.lower().endswith(".jps"):
             self.input_stereo_layout = InputStereoLayout.SBS_RL
             ow, oh = self.size_opx
-            ow = ow // 2
-            self.size_opx = DimensionsOpx(ow, oh)
+            self.size_vpx = (ow // 2, oh)
         w, h = self.size_opx
         model = exif.get("Model", "").lower()
         self._update_model(exif.get("Model", ""))

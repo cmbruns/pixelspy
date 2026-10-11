@@ -178,12 +178,36 @@
     </widget>
     <widget class="QMenu" name="menuStereo_3D">
      <property name="enabled">
-      <bool>false</bool>
+      <bool>true</bool>
      </property>
      <property name="title">
       <string>Stereo 3D</string>
      </property>
-     <addaction name="separator"/>
+     <widget class="QMenu" name="menuDisplay_Mode">
+      <property name="title">
+       <string>Display Mode</string>
+      </property>
+      <widget class="QMenu" name="menuAnaglyph">
+       <property name="title">
+        <string>Anaglyph</string>
+       </property>
+       <addaction name="actionRed_Cyan"/>
+       <addaction name="actionCyan_Red"/>
+      </widget>
+      <widget class="QMenu" name="menuSingle_Eye">
+       <property name="title">
+        <string>Single Eye</string>
+       </property>
+       <addaction name="actionLeft_Eye"/>
+       <addaction name="actionRight_Eye"/>
+      </widget>
+      <addaction name="actionMono"/>
+      <addaction name="menuAnaglyph"/>
+      <addaction name="menuSingle_Eye"/>
+     </widget>
+     <addaction name="menuDisplay_Mode"/>
+     <addaction name="actionSwap_Eyes"/>
+     <addaction name="actionEnter_VR"/>
     </widget>
     <addaction name="actionReset_View"/>
     <addaction name="separator"/>
@@ -200,7 +224,6 @@
     <addaction name="separator"/>
     <addaction name="menuPanorama"/>
     <addaction name="menuStereo_3D"/>
-    <addaction name="actionEnter_VR"/>
     <addaction name="menuRaw_DNG"/>
     <addaction name="separator"/>
     <addaction name="menuDebug"/>
@@ -216,6 +239,18 @@
     <property name="title">
      <string>Edit</string>
     </property>
+    <widget class="QMenu" name="menuImage_Properties">
+     <property name="title">
+      <string>Image Properties</string>
+     </property>
+     <widget class="QMenu" name="menuPanorama_2">
+      <property name="title">
+       <string>Panorama</string>
+      </property>
+      <addaction name="separator"/>
+     </widget>
+     <addaction name="menuPanorama_2"/>
+    </widget>
     <addaction name="actionCrop_to_Current_View"/>
     <addaction name="actionCrop_to_Selection"/>
     <addaction name="separator"/>
@@ -226,6 +261,7 @@
     <addaction name="actionSelect_None"/>
     <addaction name="separator"/>
     <addaction name="actionConfigure_Dual_Fisheye"/>
+    <addaction name="menuImage_Properties"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
@@ -778,8 +814,41 @@
    </property>
   </action>
   <action name="actionEnter_VR">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
    <property name="text">
-    <string>Enter VR...</string>
+    <string>Enter VR</string>
+   </property>
+  </action>
+  <action name="actionSwap_Eyes">
+   <property name="text">
+    <string>Swap Eyes</string>
+   </property>
+  </action>
+  <action name="actionMono">
+   <property name="text">
+    <string>Mono (Standard Photo)</string>
+   </property>
+  </action>
+  <action name="actionRed_Cyan">
+   <property name="text">
+    <string>Red Cyan</string>
+   </property>
+  </action>
+  <action name="actionCyan_Red">
+   <property name="text">
+    <string>Cyan Red</string>
+   </property>
+  </action>
+  <action name="actionLeft_Eye">
+   <property name="text">
+    <string>Left Eye</string>
+   </property>
+  </action>
+  <action name="actionRight_Eye">
+   <property name="text">
+    <string>Right Eye</string>
    </property>
   </action>
  </widget>

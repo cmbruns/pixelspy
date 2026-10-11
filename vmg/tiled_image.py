@@ -435,6 +435,7 @@ def generate_tiles(
         pad: int = 2,
         tex_format=None,
         tile_class: type = Tile,
+        # TODO: viewpoints here
 ) -> Iterator[Tile]:
     max_texture_size = GL.glGetIntegerv(GL.GL_MAX_TEXTURE_SIZE)  # noqa
     assert max_texture_size >= tile_size
@@ -477,6 +478,7 @@ def generate_tiles(
             tci.internal_format = internal_format
             tci.tex_format = tex_format
             tci.data_type = data_type
+            # TODO: viewpoints here
             tile = tile_class(tci)
             tile.initialize_gl()
             yield tile

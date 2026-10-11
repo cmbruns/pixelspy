@@ -37,6 +37,7 @@ from vmg.progress import ProgressStatus, ProgressState
 from vmg.display_projection import DisplayProjection
 from vmg.recent_file import RecentFileList
 from vmg.ui.pixel_color_widget import PixelColorWidget
+from vmg.ui.stereo_3d import Stereo3DMenuDispatcher
 from vmg.ui.ui_vimage import Ui_MainWindow
 from vmg.version import __version__
 from vmg.git_hash import vimage_git_hash
@@ -245,6 +246,9 @@ class VimageMainWindow(Ui_MainWindow, QtWidgets.QMainWindow):
         self.log_window = LogDialog(self)
         self.lens_dialog = None  # Instantiate just in time
         self.demosaic_dialog = None
+        #
+        self.stereo3d_dispatcher = Stereo3DMenuDispatcher()
+        self.stereo3d_dispatcher.populate_menu(self.menuStereo_3D)
         #
         if ENABLE_VR_VIEW:
             self.vr_thread = QtCore.QThread()

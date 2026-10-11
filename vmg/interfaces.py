@@ -186,3 +186,11 @@ class InputStereoLayout(enum.Enum):
 class PhotometricScale(enum.Enum):
     LINEAR = 0
     SRGB = 1
+
+
+class StereoDisplayMode(enum.Enum):
+    MONO = enum.auto()
+    LEFT_EYE = enum.auto()
+    RIGHT_EYE = enum.auto()
+    ANAGLYPH_RED_CYAN = enum.auto()
+    ANAGLYPH_CYAN_RED = enum.auto()

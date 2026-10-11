@@ -167,7 +167,7 @@ class ViewState(
             return False
         if self.image.md.input_panorama_format == InputPanoramaFormat.FLAT:
             opx = self.opx_for_qpoint(qpoint)
-            w, h = self.image.md.size_opx
+            w, h = self.image.md.size_vpx
             self._center_rel[:] = opx[0]/w, opx[1]/h
         else:
             hpd = self.hpd_for_qwn(LocationQwn.from_qpoint(qpoint))
