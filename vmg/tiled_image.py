@@ -167,18 +167,6 @@ class TiledImage(TiledImageLike):
             raise
         self.set_progress(LoadProgress.ARRAY_CREATED)
 
-    def paint_gl(self, program, view_state):
-        is_complete = True  # start optimistic
-        for tile in self.tiles:
-            GL.glUniformMatrix3fv(program.tile_X_img_location, 1, True, tile.tile_X_img)
-            GL.glUniform4f(program.uv_bounds_location, *tile.uv_bounds)
-            if not tile.paint_gl(view_state):
-                is_complete = False
-            if is_complete and self.load_progress != LoadProgress.DISPLAYED:
-                self.load_progress = LoadProgress.DISPLAYED
-                self.sq.image_displayed.emit(self)  # noqa
-            # break  # just one tile for testing
-
     def set_display_complete(self):
         if self.load_progress == LoadProgress.DISPLAYED:
             return  # Already done
@@ -371,53 +359,6 @@ class Tile(TileLike):
             0,
         )
         return status in (GL.GL_ALREADY_SIGNALED, GL.GL_CONDITION_SATISFIED)
-
-    def paint_gl(self, view_state) -> bool:
-        if not self.is_ready_for_display():
-            return False
-        GL.glBindTexture(GL.GL_TEXTURE_2D, self.texture_id)
-        # Debuggable texture parameters
-        # Anisotropic filtering AFTER texture binding
-        if view_state.anisotropic_filtering:
-            aniso = GL.glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)  # noqa
-        else:
-            aniso = 1
-        GL.glTexParameterf(GL.GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, aniso)
-        #
-        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, view_state.texture_wrap)
-        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, view_state.texture_wrap)
-        #
-        # VAO must be created here, in the render thread
-        if self.vao is None:
-            self.vao = GL.glGenVertexArrays(1)  # noqa
-            GL.glBindVertexArray(self.vao)
-            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self.vbo)
-            f_size = sizeof(c_float)
-            GL.glVertexAttribPointer(  # normalized image coordinates
-                1,  # attribute index
-                2,  # size (#components)
-                GL.GL_FLOAT,  # type
-                False,  # normalized
-                f_size * 4,  # stride (bytes)
-                cast(0 * f_size, c_void_p),  # pointer offset
-            )
-            GL.glEnableVertexAttribArray(1)
-            GL.glVertexAttribPointer(  # texture coordinates
-                2,  # attribute index
-                2,  # size (#components)
-                GL.GL_FLOAT,  # type
-                False,  # normalized
-                f_size * 4,  # stride (bytes)
-                cast(2 * f_size, c_void_p),  # pointer offset
-            )
-            GL.glEnableVertexAttribArray(2)
-        GL.glBindVertexArray(self.vao)
-        # outlines_only = False
-        # if outlines_only:
-        #     self.paint_tile_boundary()
-        # else:
-        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)  # Full screen quad
-        return True
 
     def paint_boundary(self):
         GL.glBindVertexArray(self.vao)
@@ -640,40 +581,6 @@ class DngTile(Tile):
         self.load_sync = GL.glFenceSync(GL.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
         GL.glFlush()  # macOS probably
         logger.debug("DNG demosaic complete")
-
-    def paint_gl(self, _view_state) -> bool:
-        """Run in ui thread"""
-        if not self.is_ready_for_display():
-            return False
-        if self.render_vao is None:
-            self.render_vao = GL.glGenVertexArrays(1)  # noqa
-            self.vao = self.render_vao
-            GL.glBindVertexArray(self.render_vao)
-            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self.vbo)
-            f_size = sizeof(c_float)
-            GL.glVertexAttribPointer(  # normalized image coordinates
-                1,  # attribute index
-                2,  # size (#components)
-                GL.GL_FLOAT,  # type
-                False,  # normalized
-                f_size * 4,  # stride (bytes)
-                cast(0 * f_size, c_void_p),  # pointer offset
-            )
-            GL.glEnableVertexAttribArray(1)
-            GL.glVertexAttribPointer(  # texture coordinates
-                2,  # attribute index
-                2,  # size (#components)
-                GL.GL_FLOAT,  # type
-                False,  # normalized
-                f_size * 4,  # stride (bytes)
-                cast(2 * f_size, c_void_p),  # pointer offset
-            )
-            GL.glEnableVertexAttribArray(2)
-        assert self.render_vao is not None
-        GL.glBindVertexArray(self.render_vao)
-        # TODO bind textures
-        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)  # Tile
-        return True
 
     def paint_boundary(self):
         GL.glBindVertexArray(self.render_vao)

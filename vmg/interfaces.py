@@ -135,9 +135,6 @@ class TiledImageLike(Protocol):
     def initialize_gl(self) -> None:
         ...
 
-    def paint_gl(self, program: ShaderProgramLike, view_state: RenderStateLike) -> None:
-        ...
-
     def set_display_complete(self) -> None:
         ...
 
