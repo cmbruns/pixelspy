@@ -158,17 +158,7 @@
       <addaction name="actionEquidistant"/>
       <addaction name="actionEquirectangular"/>
      </widget>
-     <widget class="QMenu" name="menuInput_Projection">
-      <property name="title">
-       <string>Input Format</string>
-      </property>
-      <addaction name="actionPerspectiveInput"/>
-      <addaction name="actionEquirectangularInput"/>
-      <addaction name="actionDual_FisheyeInput"/>
-      <addaction name="actionSinusoidalInput"/>
-     </widget>
      <addaction name="menu360_Projection"/>
-     <addaction name="menuInput_Projection"/>
     </widget>
     <widget class="QMenu" name="menuRaw_DNG">
      <property name="title">
@@ -243,13 +233,16 @@
      <property name="title">
       <string>Image Properties</string>
      </property>
-     <widget class="QMenu" name="menuPanorama_2">
+     <widget class="QMenu" name="menuInput_Projection">
       <property name="title">
-       <string>Panorama</string>
+       <string>Panorama Format</string>
       </property>
-      <addaction name="separator"/>
+      <addaction name="actionPerspectiveInput"/>
+      <addaction name="actionEquirectangularInput"/>
+      <addaction name="actionDual_FisheyeInput"/>
+      <addaction name="actionSinusoidalInput"/>
      </widget>
-     <addaction name="menuPanorama_2"/>
+     <addaction name="menuInput_Projection"/>
     </widget>
     <addaction name="actionCrop_to_Current_View"/>
     <addaction name="actionCrop_to_Selection"/>
@@ -530,7 +523,7 @@
     <string>View Log</string>
    </property>
   </action>
-  <action name="actionPerspectiveInput">
+  <action name="actionPerspectiveInput_old">
    <property name="checkable">
     <bool>true</bool>
    </property>
@@ -541,7 +534,7 @@
     <string>Standard Photo</string>
    </property>
   </action>
-  <action name="actionEquirectangularInput">
+  <action name="actionEquirectangularInput_old">
    <property name="checkable">
     <bool>true</bool>
    </property>
@@ -549,7 +542,7 @@
     <string>Equirectangular</string>
    </property>
   </action>
-  <action name="actionDual_FisheyeInput">
+  <action name="actionDual_FisheyeInput_old">
    <property name="checkable">
     <bool>true</bool>
    </property>
@@ -789,7 +782,7 @@
     <string>None</string>
    </property>
   </action>
-  <action name="actionSinusoidalInput">
+  <action name="actionSinusoidalInput_old">
    <property name="checkable">
     <bool>true</bool>
    </property>
@@ -849,6 +842,41 @@
   <action name="actionRight_Eye">
    <property name="text">
     <string>Right Eye</string>
+   </property>
+  </action>
+  <action name="actionPerspectiveInput">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Flat (Standard Photo)</string>
+   </property>
+  </action>
+  <action name="actionEquirectangularInput">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Equirectangular</string>
+   </property>
+  </action>
+  <action name="actionDual_FisheyeInput">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Dual Fisheye</string>
+   </property>
+  </action>
+  <action name="actionSinusoidalInput">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Sinusoidal</string>
    </property>
   </action>
  </widget>
