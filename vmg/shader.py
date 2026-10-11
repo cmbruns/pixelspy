@@ -9,6 +9,7 @@ from OpenGL import GL
 from OpenGL.GL.shaders import compileProgram, compileShader
 from OpenGL.GL.EXT.texture_filter_anisotropic import GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, GL_TEXTURE_MAX_ANISOTROPY_EXT
 
+from vmg.load_progress import LoadProgress
 from vmg.tiled_image import DngTile, Tile
 from vmg.interfaces import RenderStateLike, TiledImageLike, InputPanoramaFormat, PhotometricScale, TileLike, ShaderProgramLike
 from vmg.resources import resource_stream, resource_string
@@ -215,6 +216,65 @@ class RectangularTileShader(IImageShader, ShaderProgramLike):
             traceback.print_exception(exc)
             raise
 
+    def _paint_image(self, view_state: RenderStateLike, image: TiledImageLike):
+        is_complete = True  # start optimistic
+        for tile in image.tiles:
+            GL.glUniformMatrix3fv(self.tile_X_img_location, 1, True, tile.tile_X_img)
+            GL.glUniform4f(self.uv_bounds_location, *tile.uv_bounds)
+            if not tile.paint_gl(view_state):
+                is_complete = False
+            if is_complete and image.load_progress != LoadProgress.DISPLAYED:
+                image.load_progress = LoadProgress.DISPLAYED
+                image.sq.image_displayed.emit(image)  # noqa
+            # break  # just one tile for testing
+
+    def _paint_tile(self, view_state, tile):
+        if not tile.is_ready_for_display():
+            return False
+        GL.glBindTexture(GL.GL_TEXTURE_2D, tile.texture_id)
+        # Debuggable texture parameters
+        # Anisotropic filtering AFTER texture binding
+        if view_state.anisotropic_filtering:
+            aniso = GL.glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT)  # noqa
+        else:
+            aniso = 1
+        GL.glTexParameterf(GL.GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, aniso)
+        #
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, view_state.texture_wrap)
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_T, view_state.texture_wrap)
+        #
+        # VAO must be created here, in the render thread
+        if tile.vao is None:
+            tile.vao = GL.glGenVertexArrays(1)  # noqa
+            GL.glBindVertexArray(tile.vao)
+            GL.glBindBuffer(GL.GL_ARRAY_BUFFER, tile.vbo)
+            f_size = sizeof(c_float)
+            GL.glVertexAttribPointer(  # normalized image coordinates
+                1,  # attribute index
+                2,  # size (#components)
+                GL.GL_FLOAT,  # type
+                False,  # normalized
+                f_size * 4,  # stride (bytes)
+                cast(0 * f_size, c_void_p),  # pointer offset
+            )
+            GL.glEnableVertexAttribArray(1)
+            GL.glVertexAttribPointer(  # texture coordinates
+                2,  # attribute index
+                2,  # size (#components)
+                GL.GL_FLOAT,  # type
+                False,  # normalized
+                f_size * 4,  # stride (bytes)
+                cast(2 * f_size, c_void_p),  # pointer offset
+            )
+            GL.glEnableVertexAttribArray(2)
+        GL.glBindVertexArray(tile.vao)
+        # outlines_only = False
+        # if outlines_only:
+        #     tile.paint_tile_boundary()
+        # else:
+        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)  # Full screen quad
+        return True
+
     def paint_gl(self, state: RenderStateLike, image: TiledImageLike) -> None:
         GL.glUseProgram(self.shader)
         GL.glUniform1i(self.pixelFilter_location, state.pixel_filter.value)
@@ -226,7 +286,10 @@ class RectangularTileShader(IImageShader, ShaderProgramLike):
         self.brightness.set(state.brightness + image.md.baseline_exposure)
         self.input_is_linear.set(image.md.photometric_scale == PhotometricScale.LINEAR)
         state.anisotropic_filtering = False
-        image.paint_gl(self, state)
+
+        # image.paint_gl(self, state)
+        self._paint_image(state, image)
+
         do_numerals = state.opx_scale_qwn() < 0.2
         if do_numerals:
             self.numeral_shader.paint_gl(state, image)
