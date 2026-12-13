@@ -15,7 +15,7 @@ uniform vec3 white_level = vec3(1);
 uniform vec3 as_shot_neutral = vec3(1);
 uniform mat3 lsr_X_wba = mat3(1);
 
-in vec2 p_opx;
+// in vec2 p_opx;
 in vec2 p_ttc;
 
 out vec4 image_color;

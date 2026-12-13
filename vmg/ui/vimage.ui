@@ -253,8 +253,8 @@
     <addaction name="actionSelect_Rectangle"/>
     <addaction name="actionSelect_None"/>
     <addaction name="separator"/>
-    <addaction name="actionConfigure_Dual_Fisheye"/>
     <addaction name="menuImage_Properties"/>
+    <addaction name="actionConfigure_Dual_Fisheye"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuEdit"/>
