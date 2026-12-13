@@ -42,7 +42,8 @@ from vmg.ui.ui_vimage import Ui_MainWindow
 from vmg.version import __version__
 from vmg.git_hash import vimage_git_hash
 from vmg.resources import resource_filename
-from vmg.feature_toggle import ENABLE_VR_VIEW
+from vmg.feature_toggle import ENABLE_VR_VIEW, ENABLE_STEREO_3D
+
 if ENABLE_VR_VIEW:
     from vmg.vr import VRThing, VrStateIndicator
 
@@ -268,6 +269,9 @@ class VimageMainWindow(Ui_MainWindow, QtWidgets.QMainWindow):
         else:
             self.actionEnter_VR.setEnabled(False)
             self.actionEnter_VR.setVisible(False)
+        if not ENABLE_STEREO_3D:
+            self.menuStereo_3D.setEnabled(False)
+            self.menuStereo_3D.setVisible(False)  # TODO: not working, I still see the menu
 
     def activate_indexed_image(self):
         try:
