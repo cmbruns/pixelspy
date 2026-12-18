@@ -34,7 +34,7 @@ GLenum = int
 GLint = int
 
 
-TILE_SIZE = 512
+TILE_SIZE = 4096
 
 gl_type_for_numpy_dtype = {
     numpy.dtype("int8"): GL.GL_BYTE,
