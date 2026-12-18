@@ -72,7 +72,7 @@ def get_save_folder(provenance_path: str = "") -> str:
 
     for key in ["latest_save_folder", "latest_load_folder"]:
         p: str = QSettings().value(key)
-        if os.path.exists(p) and os.access(p, os.W_OK):
+        if p and os.path.exists(p) and os.access(p, os.W_OK):
             return p
 
     for std_path in [
@@ -81,7 +81,7 @@ def get_save_folder(provenance_path: str = "") -> str:
         QStandardPaths.StandardLocation.HomeLocation,
     ]:
         p = QStandardPaths.writableLocation(std_path)
-        if os.path.exists(p) and os.access(p, os.W_OK):
+        if p and os.path.exists(p) and os.access(p, os.W_OK):
             return p
 
     return QDir.tempPath()
@@ -90,7 +90,7 @@ def get_save_folder(provenance_path: str = "") -> str:
 def get_load_folder() -> str:
     for key in ["latest_load_folder", "latest_save_folder"]:
         p: str = QSettings().value(key)
-        if os.path.exists(p) and os.access(p, os.R_OK):
+        if p and os.path.exists(p) and os.access(p, os.R_OK):
             return p
 
     for std_paths in [
@@ -99,7 +99,7 @@ def get_load_folder() -> str:
         QStandardPaths.StandardLocation.HomeLocation,
     ]:
         for p in QStandardPaths.standardLocations(std_paths):
-            if os.path.exists(p) and os.access(p, os.R_OK):
+            if p and os.path.exists(p) and os.access(p, os.R_OK):
                 return p
 
     return QDir.tempPath()

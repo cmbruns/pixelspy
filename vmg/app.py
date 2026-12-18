@@ -1,4 +1,5 @@
 import logging
+import os
 import platform
 import sys
 
@@ -69,6 +70,8 @@ class VimageApp(object):
         app.setOrganizationName("rotatingpenguin.com")
         app.setApplicationName("vimage")
         app.setApplicationDisplayName("PixelSpy")
+        if os.environ.get("PIXELSPY_FRESH_SETTINGS"):
+            QtCore.QSettings().clear()
         return app
 
 
