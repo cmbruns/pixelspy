@@ -25,7 +25,7 @@ a = Analysis(
         "imagecodecs._shared",
         "imagecodecs._shared_cython",
         "imagecodecs._imcd",
-        "imagecodecs._jpeg8",
+        "imagecodecs._jpeg",
     ],
     hookspath=[],
     hooksconfig={},
