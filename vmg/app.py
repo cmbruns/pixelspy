@@ -5,9 +5,8 @@ import sys
 
 from PySide6 import QtWidgets, QtCore
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QIcon, QSurfaceFormat
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QSurfaceFormat
 
-from vmg.ui.main_window import VimageMainWindow
 from .except_hook import ExceptHook
 from vmg.resources import resource_filename
 from vmg import startup_profile
@@ -37,10 +36,43 @@ class VimageApp(object):
         with ExceptHook():
             logger.info("Launching PixelSpy app")
             app = self.init_app()
-            self.run_main_window(app)
+            splash = self.show_splash(app)
+            self.run_main_window(app, splash)
 
     @staticmethod
-    def run_main_window(app):
+    def show_splash(app):
+        # Evidence clock: paint something before the heavy imports
+        # (main window, PIL, format plugins, OpenGL) are paid for.
+        # Pixmap is drawn, not loaded, to keep this path thin.
+        pixmap = QPixmap(480, 300)
+        pixmap.fill(QColor(32, 36, 42))
+        painter = QPainter(pixmap)
+        painter.setPen(QColor(235, 240, 245))
+        painter.setFont(QFont("Sans", 36))
+        painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, "PixelSpy")
+        painter.end()
+        splash = QtWidgets.QSplashScreen(pixmap)
+        splash.show()
+        app.processEvents()
+        startup_profile.mark("splash_shown")
+        return splash
+
+    @staticmethod
+    def run_main_window(app, splash=None):
+        # Heavy imports live here, after the splash is on screen.
+        try:
+            from OpenGL.platform import win32  # noqa: F401  (PyInstaller)
+        except AttributeError:
+            pass
+        try:
+            from OpenGL.arrays import (  # noqa: F401  (PyInstaller)
+                numpymodule, ctypesarrays, strings,
+            )
+        except AttributeError:
+            pass
+        startup_profile.mark("opengl_hacks_imported")
+        from vmg.ui.main_window import VimageMainWindow
+        startup_profile.mark("main_window_imported")
         with VimageMainWindow() as window:
             startup_profile.mark("main_window_constructed")
             image_list = app.arguments()[1:]
@@ -50,6 +82,8 @@ class VimageApp(object):
                 window.set_image_list(app.arguments()[1:], 0)
             window.show()
             startup_profile.mark("window_shown")
+            if splash is not None:
+                splash.finish(window)
             if not image_list and startup_profile.exit_after_profile():
                 # Harness run with no image: window_shown is the last
                 # waypoint there is; report once the event loop turns.
