@@ -1,13 +1,11 @@
 """Progressive JPEG decode via the C shim in csrc/jpeg_progressive.
 
-The Python side is deliberately tiny: open, read row bands as numpy
-arrays, close.  All libjpeg structures live in the shim.
+The Python side is deliberately tiny: open, read row bands as raw
+memory, close.  All libjpeg structures live in the shim.
 """
 import ctypes
 import logging
 import os
-
-import numpy
 
 logger = logging.getLogger(__name__)
 
@@ -63,18 +61,22 @@ class ProgressiveJpeg:
         self.rows_read = 0
 
     def read_band(self, max_rows: int):
-        """Next band as a (rows, width, components) uint8 array, or None."""
+        """Next band as a memoryview of raw RGB bytes, or None.
+
+        No numpy: buffers are raw memory presented by the shim API,
+        adopted as-is.  Row stride is width * components.
+        """
         if self.rows_read >= self.height:
             return None
         max_rows = min(max_rows, self.height - self.rows_read)
-        band = numpy.empty((max_rows, self.width, self.components),
-                           dtype=numpy.uint8)
+        stride = self.width * self.components
+        band = ctypes.create_string_buffer(max_rows * stride)
         rows = self._lib.ps_jpeg_read_rows(
-            self._handle, band.ctypes.data, max_rows)
+            self._handle, band, max_rows)
         if rows < 0:
             raise ValueError(self._lib.ps_jpeg_last_error().decode())
         self.rows_read += rows
-        return band[:rows]
+        return memoryview(band)[:rows * stride]
 
     def close(self):
         if self._handle:
@@ -89,26 +91,28 @@ class ProgressiveJpeg:
 
 
 def iter_strips(jpeg, strip_height: int, pad: int):
-    """Yield (top, strip_array, top_pad) tile-row strips, ping-ponged.
+    """Yield (top, buffer, rows_with_pads, stride) strips, ping-ponged.
 
     Band height equals tile strip height.  All padding fiddling
-    (duplicated overlap lines, replicated edge rows) happens in
-    the C shim; Python only alternates two preallocated buffers.
-    A yielded strip stays valid until the strip after next.
+    happens in the C shim; Python only alternates two raw buffers
+    and adopts the memory the API presents -- no numpy arrays are
+    created.  A yielded buffer stays valid until the strip after
+    next, so upload must fence before then.
     """
-    buffers = [numpy.empty((strip_height + 2 * pad, jpeg.width,
-                             jpeg.components), dtype=numpy.uint8)
+    stride = jpeg.width * jpeg.components
+    buffers = [ctypes.create_string_buffer(
+                   (strip_height + 2 * pad) * stride)
                for _ in range(2)]
     top = 0
     turn = 0
     while top < jpeg.height:
         buf = buffers[turn % 2]
         rows = jpeg._lib.ps_jpeg_read_strip(
-            jpeg._handle, buf.ctypes.data, strip_height, pad)
+            jpeg._handle, buf, strip_height, pad)
         if rows < 0:
             raise ValueError(jpeg._lib.ps_jpeg_last_error().decode())
         if rows == 0:
             break
-        yield top, buf[:rows + 2 * pad], pad
+        yield top, buf, rows + 2 * pad, stride
         top += rows
         turn += 1
