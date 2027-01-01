@@ -65,6 +65,15 @@ class VimageApp(object):
             window.show()
             startup_profile.mark("window_shown")
             close_splash()
+            # The splash held the foreground; when it closes, Windows
+            # may hand focus back to whatever launched us (e.g.
+            # PyCharm) instead of the main window.  Claim it.
+            window.raise_()
+            window.activateWindow()
+            if platform.system() == "Windows":
+                import ctypes
+                ctypes.windll.user32.SetForegroundWindow(
+                    int(window.winId()))
             if not image_list and startup_profile.exit_after_profile():
                 # Harness run with no image: window_shown is the last
                 # waypoint there is; report once the event loop turns.
