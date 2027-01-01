@@ -61,6 +61,16 @@ jobs:
             (Get-ChildItem startup-profile-*.json | Sort-Object Name).FullName |
             Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
 
+      - name: Import time (top cumulative, for lazy-import dicing)
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "."
+          python -X importtime -c "import vmg.ui.main_window" 2> importtime.txt
+          Get-Content importtime.txt |
+            ForEach-Object { if ($_ -match 'import time:\s+(\d+) \|\s+(\d+) \| (.+)') { [pscustomobject]@{Self=[int]$Matches[1]; Cum=[int]$Matches[2]; Mod=$Matches[3].Trim()} } } |
+            Sort-Object Cum -Descending | Select-Object -First 30 |
+            Format-Table -AutoSize | Out-String -Width 200
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
