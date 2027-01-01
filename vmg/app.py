@@ -5,9 +5,10 @@ import sys
 
 from PySide6 import QtWidgets, QtCore
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QIcon, QPixmap, QSurfaceFormat
+from PySide6.QtGui import QIcon, QSurfaceFormat
 
 from .except_hook import ExceptHook
+from vmg.native_splash import close_splash
 from vmg.resources import resource_filename
 from vmg import startup_profile
 
@@ -36,30 +37,10 @@ class VimageApp(object):
         with ExceptHook():
             logger.info("Launching PixelSpy app")
             app = self.init_app()
-            splash = self.show_splash(app)
-            self.run_main_window(app, splash)
+            self.run_main_window(app)
 
     @staticmethod
-    def show_splash(app):
-        # Evidence clock: paint something before the heavy imports
-        # (main window, PIL, format plugins, OpenGL) are paid for.
-        # Pixmap is drawn, not loaded, to keep this path thin.
-        pixmap = QPixmap(480, 300)
-        pixmap.fill(QColor(32, 36, 42))
-        # No text: first QFont use initializes the font database,
-        # which measured ~1 s on the CI runner -- the opposite of
-        # evidence.  A plain panel now; artwork can come from a
-        # pre-rendered image file later if wanted.
-        splash = QtWidgets.QSplashScreen(pixmap)
-        startup_profile.mark("splash_created")
-        splash.show()
-        startup_profile.mark("splash_show_called")
-        app.processEvents()
-        startup_profile.mark("splash_shown")
-        return splash
-
-    @staticmethod
-    def run_main_window(app, splash=None):
+    def run_main_window(app):
         # Heavy imports live here, after the splash is on screen.
         try:
             from OpenGL.platform import win32  # noqa: F401  (PyInstaller)
@@ -83,8 +64,7 @@ class VimageApp(object):
                 window.set_image_list(app.arguments()[1:], 0)
             window.show()
             startup_profile.mark("window_shown")
-            if splash is not None:
-                splash.finish(window)
+            close_splash()
             if not image_list and startup_profile.exit_after_profile():
                 # Harness run with no image: window_shown is the last
                 # waypoint there is; report once the event loop turns.

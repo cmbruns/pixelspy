@@ -17,6 +17,8 @@ _startup_mark("python_entry")
 # background thread, so it overlaps imports and window construction.
 import sys as _sys
 from vmg.prefetch import start_prefetch as _start_prefetch
+from vmg.native_splash import start_splash as _start_splash
+_start_splash()
 _image_args = [a for a in _sys.argv[1:] if not a.startswith("-")]
 if _image_args:
     _start_prefetch(_image_args[0])
