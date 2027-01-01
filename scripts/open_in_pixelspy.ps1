@@ -16,7 +16,9 @@ param(
 $env:PIXELSPY_STARTUP_PROFILE = "1"
 $env:PIXELSPY_T0_EPOCH_MS = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 if ($Exe) {
-    & $Exe $Image
+    # GUI-subsystem exe: & would return immediately; wait for exit so
+    # repeated harness launches are sequential and profile JSON exists.
+    Start-Process -FilePath $Exe -ArgumentList $Image -Wait
 } else {
     & $Python $Entry $Image
 }
