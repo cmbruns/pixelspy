@@ -83,3 +83,32 @@ class ProgressiveJpeg:
 
     def __exit__(self, *_exc):
         self.close()
+
+
+def iter_strips(jpeg, strip_height: int, pad: int):
+    """Yield (top, strip_array, top_pad) tile-row strips with overlap.
+
+    Adjacent tile rows overlap by 2*pad rows (pad above and below
+    each strip, matching TileCreateInfo pads).  A strip is complete
+    only once pad rows of the *next* strip have decoded, so strips
+    lag the decoder by pad rows; the retained tail is copied into
+    the next strip's top pad.  First strip therefore displays after
+    strip_height + pad rows, not the whole image.
+    """
+    top = 0
+    tail = None  # last `pad` rows decoded, becomes next top pad
+    while top < jpeg.height:
+        want = min(strip_height, jpeg.height - top)
+        # Rows to decode now: this strip plus next strip's top pad.
+        decode_rows = want + (pad if top + want < jpeg.height else 0)
+        band = jpeg.read_band(decode_rows)
+        if band is None:
+            break
+        if tail is None:
+            strip, top_pad = band, 0
+        else:
+            strip = numpy.concatenate([tail, band], axis=0)
+            top_pad = tail.shape[0]
+        tail = band[want - pad:want] if pad and top + want < jpeg.height else None
+        yield top, strip, top_pad
+        top += want
