@@ -189,6 +189,7 @@ jobs:
         shell: pwsh
         run: |
           $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Directory |
+            Where-Object { $_.Name -match '^\d+\.' } |
             Sort-Object Name -Descending | Select-Object -First 1
           $makeappx = Join-Path $sdk.FullName "x64\makeappx.exe"
           $signtool = Join-Path $sdk.FullName "x64\signtool.exe"
