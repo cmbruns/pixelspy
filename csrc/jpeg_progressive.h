@@ -35,6 +35,16 @@ PS_EXPORT ps_jpeg* ps_jpeg_open(const unsigned char* data, size_t len,
 PS_EXPORT int ps_jpeg_read_rows(ps_jpeg* jpeg, unsigned char* dst,
                                 int max_rows);
 
+/* Decode one tile-row strip into dst, layout:
+ * [pad top rows][strip_height rows][pad bottom rows], tightly
+ * packed.  Padding fiddling lives here, not in Python: last pad
+ * lines of strip A duplicate into the beginning of strip B, first
+ * pad lines of B complete A's bottom pad, and image-edge pads
+ * replicate the terminal row.  Caller ping-pongs dst buffers.
+ * Returns logical strip rows decoded, 0 at end, -1 on error. */
+PS_EXPORT int ps_jpeg_read_strip(ps_jpeg* jpeg, unsigned char* dst,
+                                 int strip_height, int pad);
+
 PS_EXPORT void ps_jpeg_close(ps_jpeg* jpeg);
 PS_EXPORT const char* ps_jpeg_last_error(void);
 

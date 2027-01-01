@@ -32,6 +32,9 @@ struct ps_jpeg {
     ErrorMgr err;
     bool started = false;
     bool finished = false;
+    int top = 0;
+    unsigned char* carry = nullptr;  // 2*pad rows between strips
+    int carry_pad = 0;
 };
 
 extern "C" {
@@ -81,12 +84,64 @@ int ps_jpeg_read_rows(ps_jpeg* jpeg, unsigned char* dst, int max_rows) {
     return rows;
 }
 
+int ps_jpeg_read_strip(ps_jpeg* jpeg, unsigned char* dst,
+                       int strip_height, int pad) {
+    const int height = static_cast<int>(jpeg->cinfo.output_height);
+    const int stride = static_cast<int>(jpeg->cinfo.output_width) *
+                       jpeg->cinfo.output_components;
+    if (jpeg->top >= height) return 0;
+    const int want = strip_height < height - jpeg->top
+                         ? strip_height : height - jpeg->top;
+    if (jpeg->top == 0) {
+        if (ps_jpeg_read_rows(jpeg, dst + pad * stride, want) != want)
+            return -1;
+        for (int i = 0; i < pad; ++i)  // replicate first proper row
+            std::memcpy(dst + i * stride, dst + pad * stride, stride);
+    } else {
+        // Carry holds [prev last pad rows][this first pad rows].
+        std::memcpy(dst, jpeg->carry, 2 * pad * stride);
+        const int rest = want - pad;
+        if (rest > 0 &&
+            ps_jpeg_read_rows(jpeg, dst + 2 * pad * stride, rest) != rest)
+            return -1;
+    }
+    const int next_top = jpeg->top + want;
+    if (next_top < height) {
+        // First pad rows of next strip complete this bottom pad.
+        unsigned char* bottom = dst + (pad + want) * stride;
+        const int got = ps_jpeg_read_rows(jpeg, bottom, pad);
+        if (got < 0) return -1;
+        for (int i = got; i < pad; ++i)  // replicate terminal row
+            std::memcpy(bottom + i * stride,
+                        dst + (pad + want - 1) * stride, stride);
+        if (!jpeg->carry || jpeg->carry_pad != pad) {
+            std::free(jpeg->carry);
+            jpeg->carry = static_cast<unsigned char*>(
+                std::malloc(2 * pad * stride));
+            jpeg->carry_pad = pad;
+        }
+        // Duplicate last pad lines of A into beginning of B, and
+        // keep B's first pad lines already decoded.
+        std::memcpy(jpeg->carry,
+                    dst + (pad + want - pad) * stride, pad * stride);
+        std::memcpy(jpeg->carry + pad * stride, bottom, pad * stride);
+    } else {
+        unsigned char* bottom = dst + (pad + want) * stride;
+        for (int i = 0; i < pad; ++i)  // replicate last proper row
+            std::memcpy(bottom + i * stride,
+                        dst + (pad + want - 1) * stride, stride);
+    }
+    jpeg->top = next_top;
+    return want;
+}
+
 void ps_jpeg_close(ps_jpeg* jpeg) {
     if (!jpeg) return;
     if (!jpeg->finished && jpeg->started) {
         // Abandoning mid-image: destroy without finishing is legal.
     }
     jpeg_destroy_decompress(&jpeg->cinfo);
+    std::free(jpeg->carry);
     std::free(jpeg);
 }
 

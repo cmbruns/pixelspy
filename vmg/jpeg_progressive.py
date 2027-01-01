@@ -35,6 +35,9 @@ def _load_lib():
     _lib.ps_jpeg_read_rows.restype = ctypes.c_int
     _lib.ps_jpeg_read_rows.argtypes = [
         ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    _lib.ps_jpeg_read_strip.restype = ctypes.c_int
+    _lib.ps_jpeg_read_strip.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
     _lib.ps_jpeg_close.argtypes = [ctypes.c_void_p]
     _lib.ps_jpeg_last_error.restype = ctypes.c_char_p
     return _lib
@@ -88,51 +91,24 @@ class ProgressiveJpeg:
 def iter_strips(jpeg, strip_height: int, pad: int):
     """Yield (top, strip_array, top_pad) tile-row strips, ping-ponged.
 
-    Band height equals tile strip height: one decode call per strip,
-    into alternating preallocated buffers.  Strips partition the
-    image logically, but raw tiles overlap physically: the last
-    pad lines of strip A are duplicated into the beginning of
-    strip B (its top pad), and the first pad lines of strip B
-    complete strip A (its bottom pad).  A yielded strip stays
-    valid until the strip after next, so upload must fence before
-    then -- which the loader's per-tile fence already does.
+    Band height equals tile strip height.  All padding fiddling
+    (duplicated overlap lines, replicated edge rows) happens in
+    the C shim; Python only alternates two preallocated buffers.
+    A yielded strip stays valid until the strip after next.
     """
     buffers = [numpy.empty((strip_height + 2 * pad, jpeg.width,
                              jpeg.components), dtype=numpy.uint8)
                for _ in range(2)]
-
-    def decode_into(buf, top):
-        want = min(strip_height, jpeg.height - top)
-        band = jpeg.read_band(want)
-        if band is None:
-            return 0
-        buf[pad:pad + band.shape[0]] = band
-        return band.shape[0]
-
     top = 0
     turn = 0
-    want = decode_into(buffers[0], 0)
-    while want:
+    while top < jpeg.height:
         buf = buffers[turn % 2]
-        other = buffers[(turn + 1) % 2]
-        next_top = top + want
-        bottom_pad = 0
-        next_want = 0
-        if next_top < jpeg.height:
-            next_want = decode_into(other, next_top)
-            bottom_pad = min(pad, next_want)
-            buf[pad + want:pad + want + bottom_pad] = \
-                other[pad:pad + bottom_pad]
-            # Duplicate last pad lines of A into beginning of B.
-            other[:pad] = buf[pad + want - pad:pad + want]
-        top_pad = pad
-        if top == 0:
-            # Empty pad at the very top: replicate first proper row.
-            buf[:pad] = buf[pad:pad + 1]
-        if next_top >= jpeg.height and bottom_pad < pad:
-            # Replicate last proper row into the bottom pad.
-            buf[pad + want + bottom_pad:pad + want + pad] = \
-                buf[pad + want - 1:pad + want]
-            bottom_pad = pad
-        yield top, buf[:pad + want + bottom_pad], top_pad
-        top, want, turn = next_top, next_want, turn + 1
+        rows = jpeg._lib.ps_jpeg_read_strip(
+            jpeg._handle, buf.ctypes.data, strip_height, pad)
+        if rows < 0:
+            raise ValueError(jpeg._lib.ps_jpeg_last_error().decode())
+        if rows == 0:
+            break
+        yield top, buf[:rows + 2 * pad], pad
+        top += rows
+        turn += 1
