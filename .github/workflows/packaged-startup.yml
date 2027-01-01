@@ -215,7 +215,9 @@ jobs:
           path: PixelSpy-ci.msix
 
       - name: Install MSIX
-        shell: pwsh
+        # Appx module does not load in PowerShell 7; use Windows
+        # PowerShell 5.1 for Add-AppxPackage.
+        shell: powershell
         run: |
           Add-AppxPackage -Path .\PixelSpy-ci.msix
           Get-AppxPackage -Name PixelSpy.CI |
