@@ -203,7 +203,7 @@ jobs:
           Export-PfxCertificate -Cert $cert -FilePath pixelspy-ci.pfx -Password $pw | Out-Null
           & $signtool sign /fd SHA256 /a /f pixelspy-ci.pfx /p pixelspy-ci PixelSpy-ci.msix
           # Trust the self-signed cert so Add-AppxPackage accepts it.
-          Import-Certificate -FilePath pixelspy-ci.pfx `
+          Import-PfxCertificate -FilePath pixelspy-ci.pfx -Password $pw `
             -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
           Get-Item PixelSpy-ci.msix |
             ForEach-Object { "MSIX: {0:N1} MB" -f ($_.Length / 1MB) }

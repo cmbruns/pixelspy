@@ -43,13 +43,13 @@
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
-        <uap:Extension Category="windows.appExecutionAlias"
+        <desktop:Extension Category="windows.appExecutionAlias"
           Executable="PixelSpy.exe"
           EntryPoint="Windows.FullTrustApplication">
-          <uap:AppExecutionAlias>
+          <desktop:AppExecutionAlias>
             <desktop:ExecutionAlias Alias="PixelSpyCI.exe" />
-          </uap:AppExecutionAlias>
-        </uap:Extension>
+          </desktop:AppExecutionAlias>
+        </desktop:Extension>
       </Extensions>
     </Application>
   </Applications>
