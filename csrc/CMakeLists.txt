@@ -33,8 +33,16 @@ install(TARGETS vimage_util
 )
 
 # Progressive JPEG decode shim (see jpeg_progressive.h).
-# Optional: built only when libjpeg is found.
+# Built when libjpeg is found.  The libjpeg paths are exposed as
+# non-advanced cache variables so they are visible (and editable)
+# in cmake-gui without toggling "Advanced"; FindJPEG marks its
+# results advanced by default.
 find_package(JPEG)
+foreach(_jpeg_var JPEG_INCLUDE_DIR JPEG_LIBRARY)
+    if(DEFINED CACHE{${_jpeg_var}})
+        set_property(CACHE ${_jpeg_var} PROPERTY ADVANCED OFF)
+    endif()
+endforeach()
 if(JPEG_FOUND)
     add_library(jpeg_progressive SHARED jpeg_progressive.cpp)
     target_link_libraries(jpeg_progressive PRIVATE JPEG::JPEG)
