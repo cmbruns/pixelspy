@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.12)  # Requires 3.12+ for C++20 support
 project(PixelSpy LANGUAGES CXX)  # CXX because of binary helpers
 
-option(BUILD_BINARY_UTILS "Build binary utilities" OFF)
+option(BUILD_BINARY_UTILS "Build binary utilities" ON)
 option(BUILD_INSTALLER "BuildInstaller" ON)
 
 if(UNIX)
