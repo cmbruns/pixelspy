@@ -109,6 +109,7 @@ def iter_strips(jpeg, strip_height: int, pad: int):
         else:
             strip = numpy.concatenate([tail, band], axis=0)
             top_pad = tail.shape[0]
-        tail = band[want - pad:want] if pad and top + want < jpeg.height else None
+        tail = (strip[top_pad + want - pad:top_pad + want]
+                if pad and top + want < jpeg.height else None)
         yield top, strip, top_pad
         top += want
