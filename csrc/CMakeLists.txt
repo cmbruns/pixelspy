@@ -31,3 +31,17 @@ install(TARGETS vimage_util
     RUNTIME DESTINATION "${CMAKE_SOURCE_DIR}/vmg/lib"
     LIBRARY DESTINATION "${CMAKE_SOURCE_DIR}/vmg/lib"  # Linux/Mac
 )
+
+# Progressive JPEG decode shim (see jpeg_progressive.h).
+# Optional: built only when libjpeg is found.
+find_package(JPEG)
+if(JPEG_FOUND)
+    add_library(jpeg_progressive SHARED jpeg_progressive.cpp)
+    target_link_libraries(jpeg_progressive PRIVATE JPEG::JPEG)
+    set_target_properties(jpeg_progressive PROPERTIES PREFIX "")
+    install(TARGETS jpeg_progressive
+        RUNTIME DESTINATION "${CMAKE_SOURCE_DIR}/vmg/lib"
+        LIBRARY DESTINATION "${CMAKE_SOURCE_DIR}/vmg/lib")
+else()
+    message(STATUS "libjpeg not found; jpeg_progressive shim not built")
+endif()

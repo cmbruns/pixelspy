@@ -393,6 +393,10 @@ class VimageMainWindow(Ui_MainWindow, QtWidgets.QMainWindow):
         if image.md.file_name != self._current_file_name:
             logger.info(f"ignoring stale texture loaded for {image.md.file_name}")
             return
+        if self.image is image:
+            # Progressive tile arrival for the image already shown.
+            self.imageWidgetGL.update()
+            return
         self.image = image
         self.imageWidgetGL.set_image(image)
         fn = image.md.file_name
