@@ -1,4 +1,9 @@
-from typing import Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from tifffile import TiffPage
 
 import json
 import logging
@@ -12,7 +17,6 @@ from numpy import linalg
 from numpy.typing import NDArray
 import PIL
 from PIL import ExifTags, Image
-from tifffile import TiffPage
 
 from vmg.dng_color import LightSource, calculate_dng_t
 from vmg.exif_orientation import ExifOrientation
