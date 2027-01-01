@@ -1,0 +1,55 @@
+# Cold-VM golden-path startup measurement: small JPEG, waypoint times.
+# Report-only at first (shared-runner noise); do not gate PRs on absolutes.
+name: Startup latency (small JPEG golden path)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  startup-windows:
+    # Pin the image, not windows-latest: runner-image updates shift baselines.
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # pin: interpreter version is a variable
+          # No pip cache: cache restore would pre-warm files we want cold-ish.
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+
+      - name: Measure startup waypoints (small JPEG)
+        shell: pwsh
+        env:
+          # Runner has no GPU (GDI Generic OpenGL 1.1); Qt's bundled
+          # software OpenGL (Mesa llvmpipe) provides the 4.1 core context.
+          # paintGL timing is therefore software-rendered: fine for
+          # regression detection, not a user-machine absolute.
+          QT_OPENGL: software
+          PIXELSPY_STARTUP_PROFILE: "1"
+          PIXELSPY_EXIT_AFTER_PROFILE: "1"  # exit after first complete paint
+        run: |
+          # First launch in this fresh VM is the cold-ish one; report it
+          # separately, then repeat for warm launches. Min/median of warm
+          # runs is the regression signal on a shared-CPU runner.
+          1..6 | ForEach-Object {
+            $env:PIXELSPY_PROFILE_OUT = "startup-profile-$_.json"
+            .\scripts\open_in_pixelspy.ps1 -Image test\images\Grace_Hopper.jpg -Python python
+          }
+          python scripts\summarize_startup_profiles.py `
+            (Get-ChildItem startup-profile-*.json | Sort-Object Name).FullName |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-profiles
+          path: startup-profile-*.json
