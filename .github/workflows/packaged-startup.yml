@@ -19,6 +19,7 @@ on:
       - "vmg/startup_profile.py"
       - "vmg/app.py"
       - "vmg/prefetch.py"
+      - "vmg/native_splash.py"
       - "scripts/pixelspy.py"
 
 jobs:
