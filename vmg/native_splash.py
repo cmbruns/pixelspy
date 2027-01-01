@@ -39,6 +39,39 @@ if sys.platform == "win32":
         ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
         ctypes.c_void_p, ctypes.c_void_p]
     _gdi32.CreateSolidBrush.restype = ctypes.c_void_p
+    # Every handle-returning GDI/user32 call needs c_void_p
+    # signatures, or 64-bit handles overflow ctypes' default int.
+    _user32.BeginPaint.restype = ctypes.c_void_p
+    _user32.BeginPaint.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    _user32.EndPaint.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    _user32.GetClientRect.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    _gdi32.CreateCompatibleDC.restype = ctypes.c_void_p
+    _gdi32.CreateCompatibleDC.argtypes = [ctypes.c_void_p]
+    _gdi32.SelectObject.restype = ctypes.c_void_p
+    _gdi32.SelectObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    _gdi32.BitBlt.argtypes = [ctypes.c_void_p, ctypes.c_int,
+                              ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                              ctypes.c_void_p, ctypes.c_int,
+                              ctypes.c_int, ctypes.c_ulong]
+    _gdi32.DeleteDC.argtypes = [ctypes.c_void_p]
+    _gdi32.SetBkMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    _gdi32.SetTextColor.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    _user32.DrawTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p,
+                                  ctypes.c_int, ctypes.c_void_p,
+                                  ctypes.c_uint]
+    _user32.RegisterClassW.argtypes = [ctypes.c_void_p]
+    _user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    _user32.UpdateWindow.argtypes = [ctypes.c_void_p]
+    _user32.DestroyWindow.argtypes = [ctypes.c_void_p]
+    _user32.PostQuitMessage.argtypes = [ctypes.c_int]
+    _user32.GetMessageW.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                    ctypes.c_uint, ctypes.c_uint]
+    _user32.TranslateMessage.argtypes = [ctypes.c_void_p]
+    _user32.DispatchMessageW.argtypes = [ctypes.c_void_p]
+    _user32.PostThreadMessageW.argtypes = [
+        ctypes.c_ulong, ctypes.c_uint,
+        ctypes.c_ulonglong, ctypes.c_longlong]
+    _kernel32.GetCurrentThreadId.restype = ctypes.c_ulong
     _kernel32.GetModuleHandleW.restype = ctypes.c_void_p
 
     _WNDPROC = ctypes.WINFUNCTYPE(
