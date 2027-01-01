@@ -48,6 +48,16 @@ jobs:
           $hash = git rev-parse --short HEAD
           "vimage_git_hash = $hash" | Out-File -Encoding ascii vmg\git_hash.txt
 
+      - name: Install UPX (executable compressor)
+        # PyInstaller silently skips UPX compression when no upx binary
+        # is on PATH, which invalidated the first A/B run.  Install it
+        # for the UPX=1 job and verify, so the matrix means something.
+        if: matrix.upx == '1'
+        shell: pwsh
+        run: |
+          choco install upx -y --no-progress
+          upx --version
+
       - name: Build PyInstaller bundle
         shell: pwsh
         run: |
@@ -56,12 +66,46 @@ jobs:
             Measure-Object -Property Length -Sum |
             ForEach-Object { "Bundle size: {0:N1} MB" -f ($_.Sum / 1MB) }
 
-      - name: Install bundle to Program Files
+      - name: Build MSI installer (CPack/WiX, release-like job only)
+        if: matrix.upx == '1'
         shell: pwsh
         run: |
-          $dest = "$env:ProgramFiles\PixelSpy"
-          Copy-Item dist\PixelSpy $dest -Recurse
-          "PIXELSPY_EXE=$dest\PixelSpy.exe" |
+          # CMake expects the bundle at <binary-dir>/dist/PixelSpy.
+          cmake -S . -B build-msi
+          Copy-Item dist build-msi\dist -Recurse
+          Push-Location build-msi
+          cpack -G WIX
+          Pop-Location
+          Get-ChildItem build-msi\*.msi |
+            ForEach-Object { "MSI: $($_.FullName) {0:N1} MB" -f ($_.Length / 1MB) }
+
+      - name: Upload MSI artifact
+        if: matrix.upx == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelSpy-msi
+          path: build-msi/*.msi
+
+      - name: Install bundle (MSI if built, else copy to Program Files)
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem build-msi\*.msi -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if ($msi) {
+            $proc = Start-Process msiexec.exe -Wait -PassThru -ArgumentList `
+              "/i", "`"$($msi.FullName)`"", "/quiet", "/norestart"
+            "msiexec exit code: $($proc.ExitCode)"
+            $exe = Get-ChildItem "$env:ProgramFiles" -Recurse `
+              -Filter PixelSpy.exe -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+          }
+          if (-not $exe) {
+            $dest = "$env:ProgramFiles\PixelSpy"
+            Copy-Item dist\PixelSpy $dest -Recurse -Force
+            $exe = Get-Item "$dest\PixelSpy.exe"
+          }
+          "Installed exe: $($exe.FullName)"
+          "PIXELSPY_EXE=$($exe.FullName)" |
             Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Install Mesa software OpenGL (llvmpipe)
@@ -71,7 +115,7 @@ jobs:
         run: |
           curl.exe -L https://github.com/pal1000/mesa-dist-win/releases/download/23.2.1/mesa3d-23.2.1-release-msvc.7z -o mesa.7z
           7z.exe e mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll
-          Copy-Item mesa\*.dll "$env:ProgramFiles\PixelSpy"
+          Copy-Item mesa\*.dll (Split-Path $env:PIXELSPY_EXE)
 
       - name: Measure packaged startup (small JPEG)
         shell: pwsh
