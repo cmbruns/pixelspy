@@ -34,6 +34,8 @@ jobs:
           # paintGL timing is therefore software-rendered: fine for
           # regression detection, not a user-machine absolute.
           QT_OPENGL: software
+          # Run the checkout, not the pip-installed copy of vmg.
+          PYTHONPATH: ${{ github.workspace }}
           PIXELSPY_STARTUP_PROFILE: "1"
           PIXELSPY_EXIT_AFTER_PROFILE: "1"  # exit after first complete paint
         run: |
