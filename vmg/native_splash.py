@@ -27,6 +27,19 @@ if sys.platform == "win32":
     _gdi32 = ctypes.windll.gdi32
     _kernel32 = ctypes.windll.kernel32
 
+    _user32.DefWindowProcW.argtypes = [
+        ctypes.c_void_p, ctypes.c_uint,
+        ctypes.c_ulonglong, ctypes.c_longlong]
+    _user32.DefWindowProcW.restype = ctypes.c_longlong
+    _user32.CreateWindowExW.restype = ctypes.c_void_p
+    _user32.CreateWindowExW.argtypes = [
+        ctypes.c_ulong, ctypes.c_wchar_p, ctypes.c_wchar_p,
+        ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.c_void_p, ctypes.c_void_p]
+    _gdi32.CreateSolidBrush.restype = ctypes.c_void_p
+    _kernel32.GetModuleHandleW.restype = ctypes.c_void_p
+
     _WNDPROC = ctypes.WINFUNCTYPE(
         ctypes.c_longlong, ctypes.c_void_p, ctypes.c_uint,
         ctypes.c_ulonglong, ctypes.c_longlong)
