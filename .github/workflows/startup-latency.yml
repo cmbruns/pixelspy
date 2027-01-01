@@ -26,14 +26,23 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install .
 
+      - name: Install Mesa software OpenGL (llvmpipe)
+        # Runner has no GPU; system OpenGL is Microsoft GDI Generic 1.1,
+        # and the PySide6 wheel ships no opengl32sw.dll, so QT_OPENGL=
+        # software cannot provide the 4.1 core context PixelSpy asks
+        # for.  Mesa llvmpipe via a local opengl32.dll can.
+        shell: pwsh
+        run: |
+          curl.exe -L https://github.com/pal1000/mesa-dist-win/releases/download/23.2.1/mesa3d-23.2.1-release-msvc.7z -o mesa.7z
+          7z.exe e mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll
+          "$PWD\mesa" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Measure startup waypoints (small JPEG)
         shell: pwsh
         env:
-          # Runner has no GPU (GDI Generic OpenGL 1.1); Qt's bundled
-          # software OpenGL (Mesa llvmpipe) provides the 4.1 core context.
-          # paintGL timing is therefore software-rendered: fine for
+          # paintGL timing is software-rendered (llvmpipe): fine for
           # regression detection, not a user-machine absolute.
-          QT_OPENGL: software
+          GALLIUM_DRIVER: llvmpipe
           # Run the checkout, not the pip-installed copy of vmg.
           PYTHONPATH: ${{ github.workspace }}
           PIXELSPY_STARTUP_PROFILE: "1"
