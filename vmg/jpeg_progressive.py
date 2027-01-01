@@ -108,8 +108,10 @@ def iter_strips(jpeg, strip_height: int, pad: int):
             strip, top_pad = band, 0
         else:
             strip = numpy.concatenate([tail, band], axis=0)
-            top_pad = tail.shape[0]
-        tail = (strip[top_pad + want - pad:top_pad + want]
+            top_pad = pad
+        # Carry 2*pad rows: next strip's top pad plus its first
+        # pad rows, which the decoder has already passed.
+        tail = (strip[top_pad + want - pad:]
                 if pad and top + want < jpeg.height else None)
         yield top, strip, top_pad
         top += want
