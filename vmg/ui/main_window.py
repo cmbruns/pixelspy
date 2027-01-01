@@ -15,8 +15,6 @@ import time
 
 import PIL
 from PIL import Image, ImageGrab
-from pillow_heif import register_heif_opener  # Support apple .HEIF images
-import pillow_minecraft_map  # noqa
 from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QUndoStack, QKeySequence
@@ -28,8 +26,6 @@ from vmg.image_folders import SAVE_IMAGE_FILTERS, SUPPORTED_EXTENSIONS, get_save
     log_successful_load, OPEN_IMAGE_FILTERS, get_load_folder
 from vmg.image_loader import ImageLoader
 from vmg.interfaces import TiledImageLike, InputPanoramaFormat
-from vmg.ui.demosaic_dialog import DemosaicDialog
-from vmg.ui.lens_dialog import LensDialog
 from vmg.log import LogDialog
 from vmg.natural_sort import natural_sort_key
 from vmg.pixel_filter import PixelFilter, PixelNumerals
@@ -54,8 +50,9 @@ logger = logging.getLogger(__name__)
 _max_image_pixels = 1789569700
 if Image.MAX_IMAGE_PIXELS is not None and Image.MAX_IMAGE_PIXELS < _max_image_pixels:
     Image.MAX_IMAGE_PIXELS = _max_image_pixels
-# Make PIL load apple .heic images
-register_heif_opener()
+# pillow_heif / pillow_minecraft_map register lazily in
+# TiledImage.load_from_file, keyed by extension, so a JPEG launch
+# does not pay their import cost.
 
 # Convenience alias
 QueuedConnection = Qt.ConnectionType.QueuedConnection
@@ -656,6 +653,7 @@ class VimageMainWindow(Ui_MainWindow, QtWidgets.QMainWindow):
 
     def _check_lens_dialog(self):
         if self.lens_dialog is None:
+            from vmg.ui.lens_dialog import LensDialog
             self.lens_dialog = LensDialog(self)
             glw = self.imageWidgetGL
             self.lens_dialog.camera_settings_changed.connect(glw.update)
@@ -693,6 +691,7 @@ class VimageMainWindow(Ui_MainWindow, QtWidgets.QMainWindow):
     @QtCore.Slot()
     def on_actionDemosaic_triggered(self):
         if self.demosaic_dialog is None:
+            from vmg.ui.demosaic_dialog import DemosaicDialog
             self.demosaic_dialog = DemosaicDialog(self)
             self.demosaic_dialog.show_cfa_colors_toggled.connect(self.imageWidgetGL.on_show_cfa_colors_toggled)
             self.demosaic_dialog.demosaic_method_changed.connect(self.imageWidgetGL.on_demosaic_method_changed)

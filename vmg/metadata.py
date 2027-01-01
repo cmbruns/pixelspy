@@ -7,7 +7,6 @@ import re
 import struct
 
 
-import exiftool
 import numpy
 from numpy import linalg
 from numpy.typing import NDArray
@@ -441,6 +440,7 @@ class ImageMetadata(ImageMetadataLike):
         self.white_level = self._parse_bw(value)
 
     def load_exiftool(self, file_name):
+        import exiftool
         with exiftool.ExifTool() as et:
             raw = et.execute("-j", file_name)
             exif = json.loads(raw)[0]
