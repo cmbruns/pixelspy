@@ -10,7 +10,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from vmg import startup_profile
+from vmg import log_buffer, startup_profile
+import logging
 
 
 class TestStartupProfile(unittest.TestCase):
@@ -97,6 +98,53 @@ class TestStartupProfile(unittest.TestCase):
         startup_profile.mark("python_entry")
         self.assertTrue(startup_profile.report())
         self.assertEqual(startup_profile.report(), {})
+
+
+class TestLogBuffer(unittest.TestCase):
+    def test_early_debug_reaches_late_handler(self):
+        buffer = log_buffer.install()
+        try:
+            logging.getLogger("test.early").debug("launch debug")
+            logging.getLogger("test.early").info("launch info")
+            received = []
+
+            class Collector(logging.Handler):
+                def emit(self, record):
+                    received.append(record.getMessage())
+
+            count = log_buffer.drain_into(Collector())
+            self.assertGreaterEqual(count, 2)
+            self.assertIn("launch debug", received)
+            self.assertIn("launch info", received)
+            # Buffer removed itself; second drain is a no-op.
+            self.assertEqual(log_buffer.drain_into(Collector()), 0)
+        finally:
+            if log_buffer._buffer_handler is not None:
+                log_buffer.drain_into(logging.NullHandler())
+
+
+class TestEnableFromCommandLine(unittest.TestCase):
+    def setUp(self):
+        startup_profile.reset_for_tests()
+        self.env = mock.patch.dict(os.environ, {}, clear=False)
+        self.env.start()
+        for key in list(os.environ):
+            if key.startswith("PIXELSPY_"):
+                del os.environ[key]
+
+    def tearDown(self):
+        self.env.stop()
+        startup_profile.reset_for_tests()
+
+    def test_flag_consumed_and_enables(self):
+        argv = ["pixelspy.py", "--startup-profile", "image.jpg"]
+        self.assertTrue(startup_profile.enable_from_command_line(argv))
+        self.assertEqual(argv, ["pixelspy.py", "image.jpg"])
+        self.assertTrue(startup_profile.enabled())
+
+    def test_harness_env_auto_enables(self):
+        os.environ["PIXELSPY_T0_EPOCH_MS"] = "123"
+        self.assertTrue(startup_profile.enabled())
 
 
 if __name__ == "__main__":

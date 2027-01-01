@@ -8,7 +8,8 @@ This Python script is the primary entry point for pyinstaller-based packages.
 # First startup waypoint, before any heavy import.  The measurement
 # origin (t0) itself comes from the OS launcher script, not from here;
 # see vmg/startup_profile.py.
-from vmg.startup_profile import mark as _startup_mark
+from vmg.startup_profile import enable_from_command_line, mark as _startup_mark
+enable_from_command_line()
 _startup_mark("python_entry")
 
 
