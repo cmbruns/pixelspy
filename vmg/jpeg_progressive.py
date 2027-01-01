@@ -125,6 +125,14 @@ def iter_strips(jpeg, strip_height: int, pad: int):
                 other[pad:pad + bottom_pad]
             # Duplicate last pad lines of A into beginning of B.
             other[:pad] = buf[pad + want - pad:pad + want]
-        top_pad = 0 if top == 0 else pad
-        yield top, buf[pad - top_pad:pad + want + bottom_pad], top_pad
+        top_pad = pad
+        if top == 0:
+            # Empty pad at the very top: replicate first proper row.
+            buf[:pad] = buf[pad:pad + 1]
+        if next_top >= jpeg.height and bottom_pad < pad:
+            # Replicate last proper row into the bottom pad.
+            buf[pad + want + bottom_pad:pad + want + pad] = \
+                buf[pad + want - 1:pad + want]
+            bottom_pad = pad
+        yield top, buf[:pad + want + bottom_pad], top_pad
         top, want, turn = next_top, next_want, turn + 1
