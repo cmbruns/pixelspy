@@ -86,10 +86,11 @@ class ImageWidgetGL(QtOpenGLWidgets.QOpenGLWidget):
         GL.glClearColor(*bg_color)
         self.vao = GL.glGenVertexArrays(1)  # noqa
         GL.glBindVertexArray(self.vao)
+        # Lazy shader compilation: only the default flat shader
+        # compiles at startup.  DNG/spherical programs compile on
+        # first paint that needs them (see _ensure_program_gl).
+        self._initialized_shaders = {id(self.rect_tile_shader)}
         self.rect_tile_shader.initialize_gl()
-        self.rect_dng_shader.initialize_gl()
-        self.sphere_shader.initialize_gl()
-        self.sphere_dng_shader.initialize_gl()
         startup_profile.mark_once("gl_initialized")
 
     input_format_changed = QtCore.Signal(InputPanoramaFormat)
@@ -227,6 +228,10 @@ class ImageWidgetGL(QtOpenGLWidgets.QOpenGLWidget):
                 logger.debug("image_data is None")
                 return
             GL.glBindVertexArray(self.vao)
+            if id(self.program) not in self._initialized_shaders:
+                self.program.initialize_gl()
+                self._initialized_shaders.add(id(self.program))
+                startup_profile.mark("shader_compiled_lazily")
             self.program.paint_gl(self.view_state, self.image)
             startup_profile.mark_once("first_paint_gl_with_image")
             painter.endNativePainting()

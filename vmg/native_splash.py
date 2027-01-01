@@ -11,6 +11,7 @@ Stdlib only: importable on the thin entry path.  No-op off Windows.
 """
 import ctypes
 import logging
+import os
 import sys
 import threading
 
@@ -85,17 +86,39 @@ if sys.platform == "win32":
     _DT_SINGLELINE = 0x0020
     _TRANSPARENT = 1
 
+    _bitmap = None
+
+    def _load_bitmap():
+        # Static splash artwork; BMP so Win32 can load it with no
+        # image library on the thin path.  Missing file = text fallback.
+        global _bitmap
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "images", "splash.bmp")
+        _user32.LoadImageW.restype = ctypes.c_void_p
+        _bitmap = _user32.LoadImageW(
+            None, path, 0, 0, 0, 0x0010 | 0x2000)  # IMAGE_BITMAP,
+        # LR_LOADFROMFILE | LR_CREATEDIBSECTION
+        return _bitmap
+
     def _wnd_proc(hwnd, msg, wparam, lparam):
         if msg == _WM_PAINT:
             ps = ctypes.create_string_buffer(72)
             hdc = _user32.BeginPaint(hwnd, ps)
             rect = _RECT()
             _user32.GetClientRect(hwnd, ctypes.byref(rect))
-            _gdi32.SetBkMode(hdc, _TRANSPARENT)
-            _gdi32.SetTextColor(hdc, 0x00F5F0EB)  # near-white, BGR
-            _user32.DrawTextW(
-                hdc, "PixelSpy", -1, ctypes.byref(rect),
-                _DT_CENTER | _DT_VCENTER | _DT_SINGLELINE)
+            if _bitmap:
+                mem_dc = _gdi32.CreateCompatibleDC(hdc)
+                old = _gdi32.SelectObject(mem_dc, _bitmap)
+                _gdi32.BitBlt(hdc, 0, 0, rect.right, rect.bottom,
+                              mem_dc, 0, 0, 0x00CC0020)  # SRCCOPY
+                _gdi32.SelectObject(mem_dc, old)
+                _gdi32.DeleteDC(mem_dc)
+            else:
+                _gdi32.SetBkMode(hdc, _TRANSPARENT)
+                _gdi32.SetTextColor(hdc, 0x00F5F0EB)  # near-white, BGR
+                _user32.DrawTextW(
+                    hdc, "PixelSpy", -1, ctypes.byref(rect),
+                    _DT_CENTER | _DT_VCENTER | _DT_SINGLELINE)
             _user32.EndPaint(hwnd, ps)
             return 0
         if msg == _WM_CLOSE:
@@ -120,7 +143,8 @@ if sys.platform == "win32":
         wc.hbrBackground = brush
         wc.lpszClassName = "PixelSpySplash"
         _user32.RegisterClassW(ctypes.byref(wc))
-        width, height = 480, 300
+        _load_bitmap()
+        width, height = (720, 450) if _bitmap else (480, 300)
         x = (_user32.GetSystemMetrics(_SM_CXSCREEN) - width) // 2
         y = (_user32.GetSystemMetrics(_SM_CYSCREEN) - height) // 2
         hwnd = _user32.CreateWindowExW(
