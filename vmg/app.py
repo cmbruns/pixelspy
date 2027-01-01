@@ -5,7 +5,7 @@ import sys
 
 from PySide6 import QtWidgets, QtCore
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QSurfaceFormat
+from PySide6.QtGui import QColor, QIcon, QPixmap, QSurfaceFormat
 
 from .except_hook import ExceptHook
 from vmg.resources import resource_filename
@@ -46,13 +46,14 @@ class VimageApp(object):
         # Pixmap is drawn, not loaded, to keep this path thin.
         pixmap = QPixmap(480, 300)
         pixmap.fill(QColor(32, 36, 42))
-        painter = QPainter(pixmap)
-        painter.setPen(QColor(235, 240, 245))
-        painter.setFont(QFont("Sans", 36))
-        painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, "PixelSpy")
-        painter.end()
+        # No text: first QFont use initializes the font database,
+        # which measured ~1 s on the CI runner -- the opposite of
+        # evidence.  A plain panel now; artwork can come from a
+        # pre-rendered image file later if wanted.
         splash = QtWidgets.QSplashScreen(pixmap)
+        startup_profile.mark("splash_created")
         splash.show()
+        startup_profile.mark("splash_show_called")
         app.processEvents()
         startup_profile.mark("splash_shown")
         return splash
