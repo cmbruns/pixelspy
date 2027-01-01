@@ -13,6 +13,11 @@ class LogDialog(Ui_LogDialog, QtWidgets.QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setupUi(self)
+        # Buffered launch records were replayed at all levels during
+        # setupUi; from here on the combo box tells the truth, so set
+        # the root level to match what it says (Info by default).
+        logging.getLogger().setLevel(
+            self._levels[self.comboBox.currentText()])
         cursor = QtGui.QTextCursor(self.text_edit.document())
         cursor.select(QtGui.QTextCursor.Document)
         self.dialog_geometry = None

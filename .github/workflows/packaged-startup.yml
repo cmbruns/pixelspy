@@ -1,0 +1,101 @@
+# Packaged-app startup measurement: build the PyInstaller bundle on a
+# cold Windows VM, "install" it (copy to Program Files, as the MSI
+# would), and measure waypoint times opening a small JPEG.
+# This isolates PyInstaller overhead (bootloader, frozen imports, UPX)
+# from dev-environment startup.  MSIX overhead is a later layer.
+# Report-only: shared-runner noise, do not gate PRs on absolutes.
+name: Packaged startup (PyInstaller)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/packaged-startup.yml"
+      - "CMake/vimage_win32.spec"
+      - "scripts/open_in_pixelspy.ps1"
+      - "scripts/summarize_startup_profiles.py"
+      - "vmg/startup_profile.py"
+
+jobs:
+  packaged-windows:
+    runs-on: windows-2022  # pinned, same as dev startup workflow
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # UPX A/B: compression may cost more startup than it saves.
+        upx: ["1", "0"]
+    env:
+      PIXELSPY_UPX: ${{ matrix.upx }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          # No pip cache: cold-ish files, as in the dev workflow.
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+
+      - name: Generate git_hash.txt (CMake does this locally)
+        shell: pwsh
+        run: |
+          $hash = git rev-parse --short HEAD
+          "vimage_git_hash = $hash" | Out-File -Encoding ascii vmg\git_hash.txt
+
+      - name: Build PyInstaller bundle
+        shell: pwsh
+        run: |
+          python -m PyInstaller CMake\vimage_win32.spec --noconfirm
+          Get-ChildItem dist\PixelSpy -Recurse |
+            Measure-Object -Property Length -Sum |
+            ForEach-Object { "Bundle size: {0:N1} MB" -f ($_.Sum / 1MB) }
+
+      - name: Install bundle to Program Files
+        shell: pwsh
+        run: |
+          $dest = "$env:ProgramFiles\PixelSpy"
+          Copy-Item dist\PixelSpy $dest -Recurse
+          "PIXELSPY_EXE=$dest\PixelSpy.exe" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install Mesa software OpenGL (llvmpipe)
+        # No GPU on the runner; Mesa opengl32.dll must sit beside the
+        # executable (KnownDLL), here PixelSpy.exe in Program Files.
+        shell: pwsh
+        run: |
+          curl.exe -L https://github.com/pal1000/mesa-dist-win/releases/download/23.2.1/mesa3d-23.2.1-release-msvc.7z -o mesa.7z
+          7z.exe e mesa.7z -omesa x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll
+          Copy-Item mesa\*.dll "$env:ProgramFiles\PixelSpy"
+
+      - name: Measure packaged startup (small JPEG)
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          PIXELSPY_STARTUP_PROFILE: "1"
+          PIXELSPY_EXIT_AFTER_PROFILE: "1"
+        run: |
+          # t0 is stamped by the launcher, outside the packaged exe, so
+          # bootloader + interpreter + frozen-import time is inside the
+          # measurement: python_entry offset is the PyInstaller tax.
+          1..6 | ForEach-Object {
+            $env:PIXELSPY_PROFILE_OUT = "$PWD\packaged-profile-$_.json"
+            .\scripts\open_in_pixelspy.ps1 `
+              -Image test\images\Grace_Hopper.jpg -Exe $env:PIXELSPY_EXE
+          }
+          "## Packaged startup, UPX=$env:PIXELSPY_UPX" |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          python scripts\summarize_startup_profiles.py `
+            (Get-ChildItem packaged-profile-*.json | Sort-Object Name).FullName |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packaged-profiles-upx-${{ matrix.upx }}
+          path: packaged-profile-*.json
