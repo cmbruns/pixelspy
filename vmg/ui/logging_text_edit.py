@@ -1,5 +1,7 @@
 import logging
 
+from vmg import log_buffer
+
 from PySide6 import QtWidgets, QtGui, QtCore
 from PySide6.QtCore import Qt
 
@@ -15,6 +17,9 @@ class LoggingQTextEdit(QtWidgets.QTextEdit):
         super().__init__(parent)
         self.handler = self.LogHandler()
         self.handler.signaller.log.connect(self.append_text, Qt.QueuedConnection)  # noqa
+        # Replay launch records buffered before this window existed,
+        # including debug messages the INFO filter would have dropped.
+        log_buffer.drain_into(self.handler)
         self.setReadOnly(True)
 
 

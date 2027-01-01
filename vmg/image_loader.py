@@ -2,7 +2,6 @@ import logging
 import time
 from typing import Optional
 
-import turbojpeg
 from PIL import Image
 from PySide6 import QtCore
 from PySide6.QtCore import QCoreApplication
@@ -14,7 +13,9 @@ from vmg.load_progress import LoadProgress
 from vmg import startup_profile
 
 
-jpeg = turbojpeg.TurboJPEG()  # TODO: cache this?
+# Note: a module-level turbojpeg.TurboJPEG() used to live here.  It was
+# unused, cost startup time, and hard-failed import on machines
+# without the native libjpeg-turbo library (e.g. CI runners).
 logger = logging.getLogger(__name__)
 
 

@@ -50,8 +50,33 @@ _marked_once = set()
 _reported = False
 
 
+_enabled_by_flag = False
+
+
+def enable_from_command_line(argv=None):
+    """
+    Consume a --startup-profile flag from argv (mutated in place),
+    so a PyCharm run configuration can enable profiling with a
+    program argument instead of an environment variable.
+    """
+    global _enabled_by_flag
+    import sys
+    if argv is None:
+        argv = sys.argv
+    if "--startup-profile" in argv:
+        argv.remove("--startup-profile")
+        _enabled_by_flag = True
+    return _enabled_by_flag
+
+
 def enabled() -> bool:
-    return os.environ.get("PIXELSPY_STARTUP_PROFILE", "").strip().lower() in _TRUTHY
+    if _enabled_by_flag:
+        return True
+    if os.environ.get("PIXELSPY_STARTUP_PROFILE", "").strip().lower() in _TRUTHY:
+        return True
+    # A harness that stamps t0 or asks for JSON output wants profiling.
+    return bool(os.environ.get("PIXELSPY_T0_EPOCH_MS")
+                or os.environ.get("PIXELSPY_PROFILE_OUT"))
 
 
 def exit_after_profile() -> bool:
@@ -156,7 +181,8 @@ def report() -> dict:
 
 
 def reset_for_tests() -> None:
-    global _reported
+    global _reported, _enabled_by_flag
+    _enabled_by_flag = False
     with _lock:
         _marks.clear()
         _marked_once.clear()

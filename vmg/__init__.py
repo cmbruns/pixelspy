@@ -1,10 +1,18 @@
 import logging
 
+from . import log_buffer
+
+# Root at DEBUG so launch debug messages exist at all; the console
+# handler stays at INFO to avoid flooding stderr in dev, and the
+# buffer keeps every record until the log window drains it.
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.DEBUG,
     format="%(asctime)s.%(msecs)03d[%(levelname)-.1s]%(name)s: %(message)s",
     datefmt="%H:%M:%S",
 )
+for _handler in logging.getLogger().handlers:
+    _handler.setLevel(logging.INFO)
+log_buffer.install()
 
 # Instantiate top level app logger prior to stderr redirection tricks
 logger = logging.getLogger(__name__)
