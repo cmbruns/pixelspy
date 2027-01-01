@@ -24,6 +24,7 @@ import tifffile
 
 from vmg.load_progress import LoadProgress
 from vmg import startup_profile
+from vmg.prefetch import take_prefetched
 from vmg.metadata import ImageMetadata
 from vmg.exif_orientation import ExifOrientation
 from vmg.interfaces import TiledImageLike, TileLike, PhotometricScale, DemosaicMethod
@@ -110,16 +111,23 @@ class TiledImage(TiledImageLike):
         startup_profile.mark_once("tiles_created")
 
     def load_from_file(self, file_name: str) -> bool:
+        # Bytes prefetched at process start, if available, so file
+        # IO overlapped imports instead of serializing after them.
+        prefetched = take_prefetched(file_name)
         # Try tifffile first, so we can get the DNG, not the thumbnail
         try:
-            with tifffile.TiffFile(file_name) as dng:
+            source = prefetched if prefetched is not None else file_name
+            with tifffile.TiffFile(source) as dng:
                 self.load_from_tifffile(dng, file_name)
                 return True
         except TiffFileError:
             pass
         try:
             # Load as a PIL Image
-            pil_image = Image.open(file_name)
+            if prefetched is not None:
+                prefetched.seek(0)
+            pil_image = Image.open(
+                prefetched if prefetched is not None else file_name)
             self.load_from_pil_image(pil_image, file_name)
             return True
         except PIL.UnidentifiedImageError:

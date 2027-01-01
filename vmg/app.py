@@ -7,8 +7,8 @@ from PySide6 import QtWidgets, QtCore
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QIcon, QSurfaceFormat
 
-from vmg.ui.main_window import VimageMainWindow
 from .except_hook import ExceptHook
+from vmg.native_splash import close_splash
 from vmg.resources import resource_filename
 from vmg import startup_profile
 
@@ -41,6 +41,20 @@ class VimageApp(object):
 
     @staticmethod
     def run_main_window(app):
+        # Heavy imports live here, after the splash is on screen.
+        try:
+            from OpenGL.platform import win32  # noqa: F401  (PyInstaller)
+        except AttributeError:
+            pass
+        try:
+            from OpenGL.arrays import (  # noqa: F401  (PyInstaller)
+                numpymodule, ctypesarrays, strings,
+            )
+        except AttributeError:
+            pass
+        startup_profile.mark("opengl_hacks_imported")
+        from vmg.ui.main_window import VimageMainWindow
+        startup_profile.mark("main_window_imported")
         with VimageMainWindow() as window:
             startup_profile.mark("main_window_constructed")
             image_list = app.arguments()[1:]
@@ -50,6 +64,7 @@ class VimageApp(object):
                 window.set_image_list(app.arguments()[1:], 0)
             window.show()
             startup_profile.mark("window_shown")
+            close_splash()
             if not image_list and startup_profile.exit_after_profile():
                 # Harness run with no image: window_shown is the last
                 # waypoint there is; report once the event loop turns.
