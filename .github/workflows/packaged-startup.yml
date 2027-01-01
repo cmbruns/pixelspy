@@ -17,6 +17,9 @@ on:
       - "scripts/open_in_pixelspy.ps1"
       - "scripts/summarize_startup_profiles.py"
       - "vmg/startup_profile.py"
+      - "vmg/app.py"
+      - "vmg/prefetch.py"
+      - "scripts/pixelspy.py"
 
 jobs:
   packaged-windows:
