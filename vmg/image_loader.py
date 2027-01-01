@@ -11,6 +11,7 @@ from vmg.interfaces import TiledImageLike
 from vmg.offscreen_context import OffscreenContext
 from vmg.tiled_image import TiledImage
 from vmg.load_progress import LoadProgress
+from vmg import startup_profile
 
 
 jpeg = turbojpeg.TurboJPEG()  # TODO: cache this?
@@ -47,6 +48,7 @@ class ImageLoader(QtCore.QObject):
 
     @QtCore.Slot(str)  # noqa
     def load_from_file_name(self, file_name: str):
+        startup_profile.mark_once("image_load_started")
         try:
             image = TiledImage()
             image.sq.image_displayed.connect(self.on_image_displayed)
@@ -136,6 +138,7 @@ class ImageLoader(QtCore.QObject):
                     logger.debug("image data is not current")
                     return
                 num_loaded_tiles = self._loaded_tile_count(image)
+            startup_profile.mark_once("all_tiles_ready")
             self.progress_changed.emit(90)  # noqa
             assert image.md.file_name is not None
             self.texture_created.emit(image)  # noqa

@@ -10,6 +10,7 @@ from PySide6.QtGui import QPainter, QPen, QColor, QAction
 from PySide6.QtWidgets import QGestureEvent, QSwipeGesture, QPinchGesture
 
 from vmg.feature_toggle import ENABLE_VR_VIEW
+from vmg import startup_profile
 from vmg.interfaces import TiledImageLike, InputPanoramaFormat, PhotometricScale, DemosaicMethod, RenderStateLike
 from vmg.offscreen_context import OffscreenContext
 from vmg.selection_box import (CursorHolder)
@@ -89,6 +90,7 @@ class ImageWidgetGL(QtOpenGLWidgets.QOpenGLWidget):
         self.rect_dng_shader.initialize_gl()
         self.sphere_shader.initialize_gl()
         self.sphere_dng_shader.initialize_gl()
+        startup_profile.mark_once("gl_initialized")
 
     input_format_changed = QtCore.Signal(InputPanoramaFormat)
 
@@ -136,6 +138,7 @@ class ImageWidgetGL(QtOpenGLWidgets.QOpenGLWidget):
         if main_window is not None and hasattr(main_window, "loading_thread"):
             loader_context.context.moveToThread(main_window.loading_thread)
         logger.debug("Created shared loader OpenGL context")
+        startup_profile.mark_once("loader_gl_context_created")
         self.loader_context_created.emit(loader_context)  # noqa
         #
         if ENABLE_VR_VIEW:
@@ -199,6 +202,7 @@ class ImageWidgetGL(QtOpenGLWidgets.QOpenGLWidget):
         self._internal_paint_gl()
 
     def _internal_paint_gl(self):
+        startup_profile.mark_once("first_paint_gl")
         try:
             if self.vao is None:
                 self.initializeGL()
@@ -224,6 +228,7 @@ class ImageWidgetGL(QtOpenGLWidgets.QOpenGLWidget):
                 return
             GL.glBindVertexArray(self.vao)
             self.program.paint_gl(self.view_state, self.image)
+            startup_profile.mark_once("first_paint_gl_with_image")
             painter.endNativePainting()
             if self.view_state.show_center_guides:
                 self.paint_guide_lines(painter)

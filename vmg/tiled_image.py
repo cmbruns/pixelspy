@@ -23,6 +23,7 @@ from PySide6 import QtCore
 import tifffile
 
 from vmg.load_progress import LoadProgress
+from vmg import startup_profile
 from vmg.metadata import ImageMetadata
 from vmg.exif_orientation import ExifOrientation
 from vmg.interfaces import TiledImageLike, TileLike, PhotometricScale, DemosaicMethod
@@ -106,6 +107,7 @@ class TiledImage(TiledImageLike):
         else:
             for tile in generate_tiles(self):
                 self.tiles.append(tile)
+        startup_profile.mark_once("tiles_created")
 
     def load_from_file(self, file_name: str) -> bool:
         # Try tifffile first, so we can get the DNG, not the thumbnail
@@ -170,11 +172,19 @@ class TiledImage(TiledImageLike):
     def set_display_complete(self):
         if self.load_progress == LoadProgress.DISPLAYED:
             return  # Already done
+        startup_profile.mark_once("image_displayed_complete")
         self.load_progress = LoadProgress.DISPLAYED
         self.sq.image_displayed.emit(self)  # noqa
 
     def set_progress(self, progress: LoadProgress):
         self.load_progress = progress
+        _waypoint = {
+            LoadProgress.FILE_OPENED: "image_file_opened",
+            LoadProgress.METADATA_LOADED: "image_metadata_loaded",
+            LoadProgress.ARRAY_CREATED: "image_array_created",
+        }.get(progress)
+        if _waypoint is not None:
+            startup_profile.mark_once(_waypoint)
         self.sq.progress_changed.emit(progress.value, self)  # noqa
 
     def update_demosaic_method_gl(self, demosaic_method: DemosaicMethod):

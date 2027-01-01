@@ -43,6 +43,7 @@ from vmg.version import __version__
 from vmg.git_hash import vimage_git_hash
 from vmg.resources import resource_filename
 from vmg.feature_toggle import ENABLE_VR_VIEW, ENABLE_STEREO_3D
+from vmg import startup_profile
 
 if ENABLE_VR_VIEW:
     from vmg.vr import VRThing, VrStateIndicator
@@ -991,6 +992,17 @@ class VimageMainWindow(Ui_MainWindow, QtWidgets.QMainWindow):
     @QtCore.Slot(TiledImageLike)  # noqa
     def image_displayed(self, image: TiledImageLike):
         if image.md.file_name == self._current_file_name:
+            startup_profile.mark_once("image_displayed_slot")
+            if startup_profile.enabled():
+                # Interactable proxy: the event loop turns again after
+                # the displayed image has been presented.
+                def _report_startup_profile():
+                    startup_profile.mark_once(
+                        "event_loop_idle_after_display")
+                    startup_profile.report()
+                    if startup_profile.exit_after_profile():
+                        QtWidgets.QApplication.quit()
+                QtCore.QTimer.singleShot(0, _report_startup_profile)
             logger.debug("Image displayed")
             stem = pathlib.Path(self._current_file_name).stem
             self.progress_status.set_value(percent_complete=100)
