@@ -10,6 +10,7 @@ from PySide6.QtGui import QIcon, QSurfaceFormat
 from vmg.ui.main_window import VimageMainWindow
 from .except_hook import ExceptHook
 from vmg.resources import resource_filename
+from vmg import startup_profile
 
 
 logger = logging.getLogger(__name__)
@@ -41,12 +42,22 @@ class VimageApp(object):
     @staticmethod
     def run_main_window(app):
         with VimageMainWindow() as window:
+            startup_profile.mark("main_window_constructed")
             image_list = app.arguments()[1:]
             if len(image_list) == 1:
                 window.load_main_image(image_list[0])
             else:
                 window.set_image_list(app.arguments()[1:], 0)
             window.show()
+            startup_profile.mark("window_shown")
+            if not image_list and startup_profile.exit_after_profile():
+                # Harness run with no image: window_shown is the last
+                # waypoint there is; report once the event loop turns.
+                def _report_and_quit():
+                    startup_profile.mark("event_loop_idle")
+                    startup_profile.report()
+                    app.quit()
+                QtCore.QTimer.singleShot(0, _report_and_quit)
             icon_file = resource_filename("vmg", "images/vimage2.ico")
             icon = QIcon(icon_file)
             app.setWindowIcon(icon)
@@ -65,6 +76,7 @@ class VimageApp(object):
         if platform.system() == "Windows":
             sys.argv += ['-platform', 'windows:darkmode=2']
         app = VimageApplication(sys.argv)
+        startup_profile.mark("qapplication_created")
         app.setStyle("fusion")  # Maybe looks better than default Vista style?
         app.setAttribute(Qt.AA_EnableHighDpiScaling)  # No effect on custom cursor size
         app.setOrganizationName("rotatingpenguin.com")
