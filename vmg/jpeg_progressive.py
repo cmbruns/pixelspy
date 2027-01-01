@@ -5,6 +5,8 @@ memory, close.  All libjpeg structures live in the shim.
 """
 import ctypes
 import logging
+
+import numpy
 import os
 
 logger = logging.getLogger(__name__)
@@ -96,7 +98,7 @@ def iter_strips(jpeg, strip_height: int, pad: int):
     Band height equals tile strip height.  All padding fiddling
     happens in the C shim; Python only alternates two raw buffers
     and adopts the memory the API presents -- no numpy arrays are
-    created.  A yielded buffer stays valid until the strip after
+    allocated (views only).  A yielded buffer stays valid until the strip after
     next, so upload must fence before then.
     """
     stride = jpeg.width * jpeg.components
@@ -113,6 +115,11 @@ def iter_strips(jpeg, strip_height: int, pad: int):
             raise ValueError(jpeg._lib.ps_jpeg_last_error().decode())
         if rows == 0:
             break
-        yield top, buf, rows + 2 * pad, stride
+        # Numpy view for convenience only: frombuffer over the raw
+        # buffer, no zeros, no slicing copies.
+        view = numpy.frombuffer(
+            buf, dtype=numpy.uint8,
+            count=(rows + 2 * pad) * stride).reshape(rows + 2 * pad, stride)
+        yield top, view, rows + 2 * pad, stride
         top += rows
         turn += 1
