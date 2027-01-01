@@ -86,32 +86,45 @@ class ProgressiveJpeg:
 
 
 def iter_strips(jpeg, strip_height: int, pad: int):
-    """Yield (top, strip_array, top_pad) tile-row strips with overlap.
+    """Yield (top, strip_array, top_pad) tile-row strips, ping-ponged.
 
-    Adjacent tile rows overlap by 2*pad rows (pad above and below
-    each strip, matching TileCreateInfo pads).  A strip is complete
-    only once pad rows of the *next* strip have decoded, so strips
-    lag the decoder by pad rows; the retained tail is copied into
-    the next strip's top pad.  First strip therefore displays after
-    strip_height + pad rows, not the whole image.
+    Band height equals tile strip height: one decode call per strip,
+    into alternating preallocated buffers.  Strips partition the
+    image logically, but raw tiles overlap physically: the last
+    pad lines of strip A are duplicated into the beginning of
+    strip B (its top pad), and the first pad lines of strip B
+    complete strip A (its bottom pad).  A yielded strip stays
+    valid until the strip after next, so upload must fence before
+    then -- which the loader's per-tile fence already does.
     """
-    top = 0
-    tail = None  # last `pad` rows decoded, becomes next top pad
-    while top < jpeg.height:
+    buffers = [numpy.empty((strip_height + 2 * pad, jpeg.width,
+                             jpeg.components), dtype=numpy.uint8)
+               for _ in range(2)]
+
+    def decode_into(buf, top):
         want = min(strip_height, jpeg.height - top)
-        # Rows to decode now: this strip plus next strip's top pad.
-        decode_rows = want + (pad if top + want < jpeg.height else 0)
-        band = jpeg.read_band(decode_rows)
+        band = jpeg.read_band(want)
         if band is None:
-            break
-        if tail is None:
-            strip, top_pad = band, 0
-        else:
-            strip = numpy.concatenate([tail, band], axis=0)
-            top_pad = pad
-        # Carry 2*pad rows: next strip's top pad plus its first
-        # pad rows, which the decoder has already passed.
-        tail = (strip[top_pad + want - pad:]
-                if pad and top + want < jpeg.height else None)
-        yield top, strip, top_pad
-        top += want
+            return 0
+        buf[pad:pad + band.shape[0]] = band
+        return band.shape[0]
+
+    top = 0
+    turn = 0
+    want = decode_into(buffers[0], 0)
+    while want:
+        buf = buffers[turn % 2]
+        other = buffers[(turn + 1) % 2]
+        next_top = top + want
+        bottom_pad = 0
+        next_want = 0
+        if next_top < jpeg.height:
+            next_want = decode_into(other, next_top)
+            bottom_pad = min(pad, next_want)
+            buf[pad + want:pad + want + bottom_pad] = \
+                other[pad:pad + bottom_pad]
+            # Duplicate last pad lines of A into beginning of B.
+            other[:pad] = buf[pad + want - pad:pad + want]
+        top_pad = 0 if top == 0 else pad
+        yield top, buf[pad - top_pad:pad + want + bottom_pad], top_pad
+        top, want, turn = next_top, next_want, turn + 1
