@@ -1,4 +1,9 @@
-from typing import Optional
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from tifffile import TiffPage
 
 import json
 import logging
@@ -7,13 +12,11 @@ import re
 import struct
 
 
-import exiftool
 import numpy
 from numpy import linalg
 from numpy.typing import NDArray
 import PIL
 from PIL import ExifTags, Image
-from tifffile import TiffPage
 
 from vmg.dng_color import LightSource, calculate_dng_t
 from vmg.exif_orientation import ExifOrientation
@@ -441,6 +444,7 @@ class ImageMetadata(ImageMetadataLike):
         self.white_level = self._parse_bw(value)
 
     def load_exiftool(self, file_name):
+        import exiftool
         with exiftool.ExifTool() as et:
             raw = et.execute("-j", file_name)
             exif = json.loads(raw)[0]

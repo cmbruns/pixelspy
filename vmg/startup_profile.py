@@ -167,6 +167,15 @@ def report() -> dict:
             "  %10.1f ms  (+%8.1f ms)  %s",
             waypoint["offset_ms"], waypoint["delta_ms"], waypoint["name"])
 
+    import sys as _sys
+    _heavy = [m for m in ("tifffile", "imagecodecs", "pillow_heif",
+                          "pillow_minecraft_map", "exiftool", "OpenGL",
+                          "PIL", "numpy", "PySide6")
+              if m in _sys.modules]
+    result["heavy_modules_loaded"] = _heavy
+    logger.info("Heavy modules loaded by report time: %s",
+                ", ".join(_heavy) or "none")
+
     out_path = os.environ.get("PIXELSPY_PROFILE_OUT", "").strip()
     if out_path:
         try:

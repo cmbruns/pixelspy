@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-import tifffile
 from numbers import Number
 
 import enum
 
 from abc import ABC, abstractmethod
-from typing import Any, Protocol, Optional
+from typing import TYPE_CHECKING, Any, Protocol, Optional
+
+if TYPE_CHECKING:
+    import tifffile
 
 import numpy
 from numpy.typing import NDArray

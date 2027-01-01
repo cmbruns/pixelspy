@@ -4,9 +4,7 @@ Intended as partial Replacement for ImageData, Texture
 
 from ctypes import c_float, c_void_p, cast, sizeof
 
-import imagecodecs
 import logging
-from tifffile import TiffFileError
 from typing import Iterator
 
 import numpy
@@ -20,7 +18,6 @@ from OpenGL.GL.shaders import compileProgram, compileShader
 import PIL
 from PIL import Image
 from PySide6 import QtCore
-import tifffile
 
 from vmg.load_progress import LoadProgress
 from vmg import startup_profile
@@ -114,14 +111,26 @@ class TiledImage(TiledImageLike):
         # Bytes prefetched at process start, if available, so file
         # IO overlapped imports instead of serializing after them.
         prefetched = take_prefetched(file_name)
-        # Try tifffile first, so we can get the DNG, not the thumbnail
-        try:
-            source = prefetched if prefetched is not None else file_name
-            with tifffile.TiffFile(source) as dng:
-                self.load_from_tifffile(dng, file_name)
-                return True
-        except TiffFileError:
-            pass
+        suffix = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
+        # Heavy format stacks import only for formats that need them,
+        # so the JPEG golden path does not pay for tifffile,
+        # imagecodecs, pillow_heif, or pillow_minecraft_map.
+        if suffix in ("tif", "tiff", "dng"):
+            # Try tifffile first, so we can get the DNG, not the thumbnail
+            import tifffile
+            from tifffile import TiffFileError
+            try:
+                source = prefetched if prefetched is not None else file_name
+                with tifffile.TiffFile(source) as dng:
+                    self.load_from_tifffile(dng, file_name)
+                    return True
+            except TiffFileError:
+                pass
+        elif suffix in ("heic", "heif"):
+            from pillow_heif import register_heif_opener
+            register_heif_opener()
+        elif suffix == "dat":
+            import pillow_minecraft_map  # noqa: F401  registers PIL plugin
         try:
             # Load as a PIL Image
             if prefetched is not None:
@@ -149,7 +158,7 @@ class TiledImage(TiledImageLike):
         self.array = numpy.array(pil_image)
         self.set_progress(LoadProgress.ARRAY_CREATED)
 
-    def load_from_tifffile(self, dng: tifffile.TiffFile, file_name: str):
+    def load_from_tifffile(self, dng, file_name: str):
         self.md.file_name = file_name
         self.set_progress(LoadProgress.FILE_OPENED)
         root_page = dng.pages[0]
@@ -170,6 +179,7 @@ class TiledImage(TiledImageLike):
         self.md.load_tifffile_page(page, root_page)
         self.set_progress(LoadProgress.METADATA_LOADED)
         # Slurp the raw bytes
+        import imagecodecs
         try:
             self.array = page.asarray()
         except imagecodecs.DelayedImportError as exc:
