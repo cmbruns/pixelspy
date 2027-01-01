@@ -33,7 +33,10 @@ GLenum = int
 GLint = int
 
 
-TILE_SIZE = 4096
+# OpenGL 4.1 core guarantees GL_MAX_TEXTURE_SIZE >= 16384; 8192
+# halves tile count vs 4096 while staying well under the guarantee.
+# generate_tiles clamps to the actual implementation limit.
+TILE_SIZE = 8192
 
 gl_type_for_numpy_dtype = {
     numpy.dtype("int8"): GL.GL_BYTE,
@@ -407,7 +410,7 @@ def generate_tiles(
         # TODO: viewpoints here
 ) -> Iterator[Tile]:
     max_texture_size = GL.glGetIntegerv(GL.GL_MAX_TEXTURE_SIZE)  # noqa
-    assert max_texture_size >= tile_size
+    tile_size = min(tile_size, int(max_texture_size))
     # Loop over tiles
     w, h = (int(x) for x in image.md.size_rpx)
     assert image.array is not None

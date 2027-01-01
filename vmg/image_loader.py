@@ -130,6 +130,11 @@ class ImageLoader(QtCore.QObject):
             image.initialize_gl()
             if not self._is_current(image):
                 return
+            # Progressive display: hand the image to the GUI as soon
+            # as tiles exist; paint skips tiles whose upload fence
+            # has not signaled, and later emissions just repaint.
+            startup_profile.mark_once("first_tile_ready")
+            self.texture_created.emit(image)  # noqa
             num_loaded_tiles = self._loaded_tile_count(image)
             n_tiles = len(list(image.tiles))
             while num_loaded_tiles < n_tiles:
